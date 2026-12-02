@@ -66,23 +66,24 @@ it the bundle simply stays in the run's artifacts.
 
 ## Cutting a release
 
-Nothing has to be tagged by hand: the workflow creates the tag and the release from the
-version it builds.
+Either path works, and neither needs a build or a tag made by hand:
 
-1. Bump `receiptguard.versionName` in `gradle.properties` (and leave `versionCode`, which the
-   workflow takes from its run number).
-2. Merge to `main`. The Release workflow then:
-   - sees that no `v<version>` release exists yet and builds it,
-   - builds `assembleRelease bundleRelease` with that version,
-   - uploads `receiptguard-<version>` (APK and AAB) to the run,
-   - publishes the GitHub release `v<version>` with the artifacts and generated notes,
-     creating the tag itself,
-   - uploads the bundle to Play as a **draft** on the `production` track when a service account
-     is configured.
+- **A tag.** Any tag is published as its own release — `alpha` becomes `alpha`, `v1.1.0` becomes
+  `v1.1.0` — so tagging is all it takes, and the version name drops a leading `v`.
+- **A push to `main`.** That publishes the newest tag with no release yet, or the version in
+  `receiptguard.versionName` when every tag is already released; when there is nothing new it does
+  nothing.
 
-Every later push to `main` with the same version builds nothing, because the release already
-exists; a `v*` tag releases its version directly, and both paths can be re-run by hand from the
-Actions tab.
+The Release workflow then:
+
+- builds `assembleRelease bundleRelease` with that version and the run number as the code,
+- uploads `receiptguard-<version>` (APK and AAB) to the run,
+- attaches the APK and AAB to the tag's release, creating the tag when the version came from
+  `receiptguard.versionName`, with generated notes,
+- uploads the bundle to Play as a **draft** on the `production` track when a service account is
+  configured.
+
+Both paths can be re-run by hand from the Actions tab.
 
 ## Before the first Play upload
 

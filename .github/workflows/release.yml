@@ -3,7 +3,8 @@ name: Release
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    # Any tag releases its version, so "alpha" and "v1.0.0" both work.
+    tags: ["*"]
   workflow_dispatch:
 
 permissions:
@@ -20,16 +21,19 @@ jobs:
     timeout-minutes: 10
     outputs:
       version: ${{ steps.version.outputs.name }}
+      tag: ${{ steps.version.outputs.tag }}
       code: ${{ steps.version.outputs.code }}
       publish: ${{ steps.version.outputs.publish }}
     steps:
       - name: Check out
         uses: actions/checkout@v4
+        with:
+          # The tags are what a push to main looks at.
+          fetch-depth: 0
 
-      # A tag names the version. A push to main uses `receiptguard.versionName`,
-      # and only publishes when that version has no release yet, so every commit
-      # does not create another release. The workflow creates the tag itself, so
-      # releasing needs nothing on the developer's machine.
+      # A tag names the version. A push to main publishes the newest tag that has
+      # no release yet, and otherwise the version in `receiptguard.versionName`;
+      # when everything is already released nothing is built or published.
       - name: Work out the version
         id: version
         env:
@@ -39,24 +43,40 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
           set -e
+          publish=no
+          tag=""
+
           if [ "$REF_TYPE" = "tag" ]; then
-            name="${REF_NAME#v}"
+            tag="$REF_NAME"
             publish=yes
           else
-            name="$(grep -E '^receiptguard\.versionName=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')"
-            if gh release view "v$name" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              publish=no
-            else
-              publish=yes
+            while IFS= read -r candidate; do
+              [ -z "$candidate" ] && continue
+              if ! gh release view "$candidate" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+                tag="$candidate"
+                publish=yes
+                break
+              fi
+            done <<< "$(git for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags)"
+
+            if [ "$publish" = "no" ]; then
+              candidate="v$(grep -E '^receiptguard\.versionName=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')"
+              if ! gh release view "$candidate" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+                tag="$candidate"
+                publish=yes
+              fi
             fi
           fi
+
+          name="${tag#v}"
           echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "code=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
           {
-            echo "### ReceiptGuard $name"
+            echo "### ReceiptGuard release"
             echo ""
-            echo "version code: $BUILD_NUMBER, publish: $publish"
+            echo "tag: \`$tag\`, version: \`$name\`, code: \`$BUILD_NUMBER\`, publish: \`$publish\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   release:
@@ -125,12 +145,12 @@ jobs:
             app/build/outputs/bundle/release/*.aab
           if-no-files-found: warn
 
-      # This creates the tag `v<version>` and its release, so the Releases page
-      # fills on its own and nothing has to be tagged by hand.
+      # The release is attached to the tag itself — `alpha` stays `alpha` — so the
+      # Releases page lists exactly the tags that were made.
       - name: Publish the GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ needs.check.outputs.version }}
+          tag_name: ${{ needs.check.outputs.tag }}
           target_commitish: ${{ github.sha }}
           files: |
             app/build/outputs/apk/release/*.apk

@@ -141,10 +141,11 @@ Locally, with a JDK 17 and the Android SDK installed:
 
 ## Releasing
 
-The Releases page fills from this repository: a push to `main` publishes the version in
-`receiptguard.versionName` (in `gradle.properties`) once, and every later push leaves it alone;
-a `v*` tag publishes that version too. The workflow creates the tag and the release itself, so
-publishing needs no tag on your machine — bump the version to release the next one.
+The Releases page fills from this repository: **any** tag is published — `alpha` becomes the
+release `alpha`, `v1.1.0` becomes `v1.1.0` — and a push to `main` publishes the newest tag that
+has no release yet, or the version in `receiptguard.versionName` when every tag is already
+released. Nothing has to be tagged or built by hand: the workflow creates the tag and the release
+when they are missing and does nothing when they exist.
 
 The release carries the APK and the AAB and generates its notes, and the AAB is uploaded to Play
 as a draft when a service account is configured. Without a signing key the artifacts are still
