@@ -26,6 +26,11 @@ class ScannerViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
+    companion object {
+        /** A longer receipt is read page by page; three pages hold every normal receipt. */
+        private const val MAX_OCR_PAGES = 3
+    }
+
     data class UiState(
         val busy: Boolean = false,
         val message: String? = null,
@@ -39,7 +44,7 @@ class ScannerViewModel @Inject constructor(
         _state.value = _state.value.copy(message = null)
     }
 
-    /** Copies every page into private storage, reads the first page, then hands off to review. */
+    /** Copies every page into private storage, reads up to three of them, then hands off. */
     fun process(uris: List<Uri>) {
         if (uris.isEmpty()) return
         _state.value = UiState(busy = true)
@@ -54,7 +59,16 @@ class ScannerViewModel @Inject constructor(
                 return@launch
             }
 
-            val text = ocrEngine.recognizeOrEmpty(uris.first())
+            // Every page matters: on an itemised receipt the total is often on the last page.
+            val text = buildString {
+                uris.take(MAX_OCR_PAGES).forEach { uri ->
+                    val page = ocrEngine.recognizeOrEmpty(uri)
+                    if (page.isNotBlank()) {
+                        if (isNotEmpty()) append('\n')
+                        append(page)
+                    }
+                }
+            }
             val suggestion = ReceiptParser.parse(text, settings.defaultCurrency)
 
             var duplicate: com.receiptguard.data.db.entity.ReceiptDocumentEntity? = null

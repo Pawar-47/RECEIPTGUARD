@@ -3,7 +3,7 @@ package com.receiptguard.ui.screens.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.receiptguard.data.db.entity.ClaimEntity
-import com.receiptguard.data.db.entity.ClaimWithPurchase
+import com.receiptguard.data.db.entity.DeadlineWithPurchase
 import com.receiptguard.data.db.entity.PurchaseEntity
 import com.receiptguard.data.repository.DeadlineRepository
 import com.receiptguard.data.repository.ProtectionRepository
@@ -13,6 +13,7 @@ import com.receiptguard.domain.model.DeadlineType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -28,17 +29,39 @@ class HomeViewModel @Inject constructor(
     private val clock: Clock,
 ) : ViewModel() {
 
-    data class AttentionItem(
+    companion object {
+        /** How far ahead a deadline still counts as needing attention. */
+        private const val ATTENTION_WINDOW_DAYS = 45L
+
+        /** How many purchases the home screen shows at once. */
+        private const val ATTENTION_CARDS = 4
+    }
+
+    /** One deadline of a purchase: a return window, a warranty, a repair and so on. */
+    data class AttentionAlert(
         val deadlineId: Long,
+        val type: DeadlineType,
+        val dueDate: LocalDate,
+        val daysLeft: Long,
+    )
+
+    /**
+     * Everything that needs attention for *one purchase*. A return window and a warranty
+     * belong together — they are two alerts for the same product, not two purchases — so
+     * they share one card, and the soonest alert decides how the card reads.
+     */
+    data class AttentionItem(
         val purchaseId: Long,
         val title: String,
         val merchant: String,
         val amountMinor: Long,
         val currencyCode: String,
-        val dueDate: LocalDate,
-        val type: DeadlineType,
-        val daysLeft: Long,
-    )
+        val alerts: List<AttentionAlert>,
+    ) {
+        val nextAlert: AttentionAlert get() = alerts.first()
+        val dueDate: LocalDate get() = nextAlert.dueDate
+        val daysLeft: Long get() = nextAlert.daysLeft
+    }
 
     data class UiState(
         val loading: Boolean = true,
@@ -86,6 +109,7 @@ class HomeViewModel @Inject constructor(
     val state: StateFlow<UiState> =
         combine(
             combine(settings, purchases, deadlines) { settingsValue, purchaseList, deadlineList ->
+                val attention = buildAttention(deadlineList)
                 Overview(
                     userName = settingsValue.userName,
                     currency = settingsValue.defaultCurrency,
@@ -95,14 +119,8 @@ class HomeViewModel @Inject constructor(
                         .sumOf { it.totalAmountMinor },
                     mixedCurrencies = purchaseList.any { it.currencyCode != settingsValue.defaultCurrency },
                     returnCount = deadlineList.count { it.deadline.type == DeadlineType.RETURN },
-                    attention = buildAttention(deadlineList),
-                    attentionCount = deadlineList.count {
-                        val days = java.time.temporal.ChronoUnit.DAYS.between(
-                            LocalDate.now(clock),
-                            it.deadline.dueDate,
-                        )
-                        days in 0..30
-                    },
+                    attention = attention,
+                    attentionCount = attention.size,
                 )
             },
             combine(warrantyCount, openClaims, recent) { warranties, claims, recentPurchases ->
@@ -135,27 +153,44 @@ class HomeViewModel @Inject constructor(
             initialValue = UiState(),
         )
 
-    private fun buildAttention(
-        items: List<com.receiptguard.data.db.entity.DeadlineWithPurchase>,
-    ): List<AttentionItem> {
+    /**
+     * Groups the open deadlines by purchase, keeps the ones closing inside the attention
+     * window, and orders each card by how soon its next alert falls due.
+     */
+    private fun buildAttention(items: List<DeadlineWithPurchase>): List<AttentionItem> {
         val today = LocalDate.now(clock)
-        return items
-            .mapNotNull { row ->
-                val purchase = row.purchase ?: return@mapNotNull null
-                AttentionItem(
-                    deadlineId = row.deadline.id,
-                    purchaseId = purchase.id,
-                    title = purchase.title,
-                    merchant = purchase.merchantName,
-                    amountMinor = purchase.totalAmountMinor,
-                    currencyCode = purchase.currencyCode,
-                    dueDate = row.deadline.dueDate,
-                    type = row.deadline.type,
-                    daysLeft = java.time.temporal.ChronoUnit.DAYS.between(today, row.deadline.dueDate),
-                )
-            }
-            .filter { it.daysLeft <= 45 }
+
+        val alertsByPurchase = items.mapNotNull { row ->
+            val purchase = row.purchase ?: return@mapNotNull null
+            val daysLeft = ChronoUnit.DAYS.between(today, row.deadline.dueDate)
+            if (daysLeft > ATTENTION_WINDOW_DAYS) return@mapNotNull null
+
+            purchase to AttentionAlert(
+                deadlineId = row.deadline.id,
+                type = row.deadline.type,
+                dueDate = row.deadline.dueDate,
+                daysLeft = daysLeft,
+            )
+        }.groupBy(
+            keySelector = { (purchase, _) -> purchase.id },
+            valueTransform = { (_, alert) -> alert },
+        )
+
+        // The purchase row itself is needed for the card's title and amount.
+        val purchasesById = items.mapNotNull { it.purchase }.associateBy { it.id }
+
+        return alertsByPurchase.mapNotNull { (purchaseId, alerts) ->
+            val purchase = purchasesById[purchaseId] ?: return@mapNotNull null
+            AttentionItem(
+                purchaseId = purchaseId,
+                title = purchase.title,
+                merchant = purchase.merchantName,
+                amountMinor = purchase.totalAmountMinor,
+                currencyCode = purchase.currencyCode,
+                alerts = alerts.sortedBy { it.daysLeft },
+            )
+        }
             .sortedBy { it.daysLeft }
-            .take(4)
+            .take(ATTENTION_CARDS)
     }
 }

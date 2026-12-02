@@ -24,6 +24,8 @@ in `stitch_receiptguard_mobile_app_design/`.
 | Claims, repairs, activity timeline | Complete |
 | Full-text search (Room FTS4 over merchant, product, notes, OCR text, serial, order number, items) | Complete |
 | Receipt scanning (ML Kit Document Scanner), gallery and PDF import | Complete |
+| OCR reading of up to three pages, rows rebuilt in reading order | Complete |
+| Layout-independent receipt parsing (either date convention, EU and US amounts) | Complete |
 | OCR review with editable suggestions and duplicate detection | Complete |
 | Backup and restore (versioned ZIP with `backup.json` + original files) | Complete |
 | Settings, reminder schedule, theme | Complete |
@@ -70,6 +72,13 @@ com.receiptguard
   is a date that matters. A warranty usually produces a deadline, never the same row.
 - **OCR only ever suggests.** Extracted values prefill an editable form; the raw OCR text is
   kept alongside the untouched original image.
+- **OCR reads a receipt, not a template.** A day-first date anywhere on the receipt settles
+  the convention for every ambiguous date on it, and only a receipt that settles nothing is
+  read by its currency; "1.234,56" and "1,234.56" both read as 1,234.56.
+- **One purchase, one attention card.** A return window and a warranty for the same product
+  share one card, and each alert keeps its own countdown.
+- **The purchase summary is a gradient card.** An iris-to-violet sweep with white content in
+  both themes, readable above 4.5:1, in place of the flat blue block.
 - **Reminders are reconciled, never trusted.** Every sync deletes a deadline's reminders and
   rebuilds them from settings, then re-arms the alarms. That is what makes reboots, app
   updates, timezone changes and permission changes recoverable.

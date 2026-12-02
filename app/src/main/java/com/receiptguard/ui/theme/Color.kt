@@ -102,3 +102,12 @@ val DarkOutlineVariant = Color(0xFF414755)
 val DarkInverseSurface = Color(0xFFE2E2E7)
 val DarkInverseOnSurface = Color(0xFF2E3034)
 val DarkInversePrimary = Color(0xFF005BC1)
+
+// Hero (purchase summary): an iris-to-violet sweep with white content in both themes. It
+// reads as a premium wallet card rather than as a flat blue block; both stops keep white
+// text above 4.5:1, so tabular amounts stay readable.
+val LightHeroStart = Color(0xFF2D2AA6)
+val LightHeroEnd = Color(0xFF6A3FE8)
+val DarkHeroStart = Color(0xFF4B3DD6)
+val DarkHeroEnd = Color(0xFF1B1738)
+val HeroOn = Color(0xFFFFFFFF)

@@ -4,7 +4,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.AddAPhoto
 import androidx.compose.material.icons.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Check
@@ -17,6 +16,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.FactCheck
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
@@ -54,7 +54,8 @@ object AppIcons {
     val home: ImageVector = Icons.Outlined.Home
     val purchases: ImageVector = Icons.Outlined.ReceiptLong
     val deadlines: ImageVector = Icons.Outlined.Event
-    val claims: ImageVector = Icons.Outlined.Build
+    /** A claim file, not a spanner: claims are filed, tracked and resolved. */
+    val claims: ImageVector = Icons.Outlined.FactCheck
     val search: ImageVector = Icons.Outlined.Search
 
     val add: ImageVector = Icons.Filled.Add

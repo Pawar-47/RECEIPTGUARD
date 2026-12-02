@@ -3,11 +3,14 @@ package com.receiptguard.ui.screens.onboarding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imeNestedScroll
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +35,7 @@ import com.receiptguard.ui.icons.AppIcons
 import com.receiptguard.ui.theme.CardShape
 import com.receiptguard.ui.theme.Dimens
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingScreen(
     onFinish: () -> Unit,
@@ -40,9 +44,14 @@ fun OnboardingScreen(
     var name by remember { mutableStateOf("") }
 
     Column(
+        // The keyboard shrinks this column (imePadding) and the name field is scrolled
+        // back into view while it is focused (imeNestedScroll), so it never sits under the
+        // keyboard on a short screen.
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
             .verticalScroll(rememberScrollState())
+            .imeNestedScroll()
             .padding(horizontal = Dimens.pageMargin),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

@@ -1,5 +1,6 @@
 package com.receiptguard.ui.screens.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -22,6 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -43,8 +48,13 @@ import com.receiptguard.ui.components.SectionHeader
 import com.receiptguard.ui.components.StatusPill
 import com.receiptguard.ui.components.initialsOf
 import com.receiptguard.ui.icons.AppIcons
+import com.receiptguard.ui.theme.DarkHeroEnd
+import com.receiptguard.ui.theme.DarkHeroStart
 import com.receiptguard.ui.theme.Dimens
 import com.receiptguard.ui.theme.DollarAmountSmallStyle
+import com.receiptguard.ui.theme.HeroOn
+import com.receiptguard.ui.theme.LightHeroEnd
+import com.receiptguard.ui.theme.LightHeroStart
 import com.receiptguard.ui.theme.LocalDarkTheme
 import com.receiptguard.ui.theme.extended
 
@@ -159,18 +169,23 @@ private fun HomeHeader(state: HomeViewModel.UiState, onOpenSettings: () -> Unit)
 @Composable
 private fun ProtectionOverview(state: HomeViewModel.UiState) {
     val isDark = LocalDarkTheme.current
-    val container = if (isDark) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    } else {
-        MaterialTheme.colorScheme.primaryContainer
-    }
-    val content = if (isDark) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary
+    val shape = RoundedCornerShape(24.dp)
+    val brush = Brush.linearGradient(
+        colors = if (isDark) {
+            listOf(DarkHeroStart, DarkHeroEnd)
+        } else {
+            listOf(LightHeroStart, LightHeroEnd)
+        },
+    )
+    val muted = HeroOn.copy(alpha = 0.82f)
 
     Surface(
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-        color = container,
-        contentColor = content,
-        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        color = Color.Transparent,
+        contentColor = HeroOn,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(brush = brush, shape = shape),
     ) {
         Column(
             modifier = Modifier.padding(Dimens.gutterXl),
@@ -185,30 +200,31 @@ private fun ProtectionOverview(state: HomeViewModel.UiState) {
                     Text(
                         text = "Protected purchase value",
                         style = MaterialTheme.typography.labelMedium,
+                        color = muted,
                     )
                     Text(
                         text = Money.format(state.protectedMinor, state.currency),
                         style = MaterialTheme.typography.displayMedium,
+                        color = HeroOn,
                     )
                     if (state.mixedCurrencies) {
                         Text(
                             text = "Includes purchases in other currencies",
                             style = MaterialTheme.typography.bodySmall,
-                            color = content.copy(alpha = 0.75f),
+                            color = muted,
                         )
                     }
                 }
                 Surface(
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(percent = 50),
-                    color = if (isDark) {
-                        MaterialTheme.extended.successContainer
-                    } else {
-                        MaterialTheme.extended.successContainer
-                    },
-                    contentColor = MaterialTheme.extended.onSuccessContainer,
+                    shape = RoundedCornerShape(percent = 50),
+                    color = HeroOn.copy(alpha = 0.18f),
+                    contentColor = HeroOn,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = Dimens.gutterSm, vertical = Dimens.gutterXs),
+                        modifier = Modifier.padding(
+                            horizontal = Dimens.gutterSm,
+                            vertical = Dimens.gutterXs,
+                        ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
                     ) {
@@ -218,7 +234,7 @@ private fun ProtectionOverview(state: HomeViewModel.UiState) {
                 }
             }
 
-            HorizontalDivider(color = content.copy(alpha = 0.20f))
+            HorizontalDivider(color = HeroOn.copy(alpha = 0.22f))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -250,7 +266,11 @@ private fun NeedsAttention(
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd)) {
         SectionHeader(
             title = "Needs attention",
-            trailing = if (items.isEmpty()) "All clear" else "$count upcoming",
+            trailing = when {
+                items.isEmpty() -> "All clear"
+                count == 1 -> "1 purchase"
+                else -> "$count purchases"
+            },
             onTrailingClick = if (items.isEmpty()) null else onOpenAll,
         )
         if (items.isEmpty()) {
@@ -282,13 +302,13 @@ private fun NeedsAttention(
     }
 }
 
+/**
+ * One purchase, every alert it carries. A return window and a warranty for the same product
+ * used to arrive as two identical-looking cards; they now share the card of their purchase
+ * and each keeps its own countdown.
+ */
 @Composable
 private fun AttentionCard(item: HomeViewModel.AttentionItem, onClick: () -> Unit) {
-    val tone = when {
-        item.daysLeft < 0 -> PillTone.Urgent
-        item.daysLeft <= 7 -> PillTone.Warning
-        else -> PillTone.Neutral
-    }
     ElevatedCard(onClick = onClick) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -309,35 +329,34 @@ private fun AttentionCard(item: HomeViewModel.AttentionItem, onClick: () -> Unit
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "${item.type.label} · ${Dates.formatShort(item.dueDate)}",
+                        text = listOf(item.merchant, Money.format(item.amountMinor, item.currencyCode))
+                            .filter { it.isNotBlank() }
+                            .joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
             Spacer(Modifier.width(Dimens.gutterSm))
             StatusPill(
                 text = Dates.countdown(item.dueDate),
-                tone = tone,
+                tone = deadlineTone(item.daysLeft),
                 icon = AppIcons.schedule,
             )
         }
-        Spacer(Modifier.height(Dimens.gutterSm))
+        Spacer(Modifier.height(Dimens.gutterMd))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
         Spacer(Modifier.height(Dimens.gutterSm))
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+            item.alerts.forEach { alert -> AttentionAlertRow(alert) }
+        }
+        Spacer(Modifier.height(Dimens.gutterMd))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.End,
         ) {
-            Text(
-                text = "${item.merchant} · ${Money.format(item.amountMinor, item.currencyCode)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
             Text(
                 text = "View receipt",
                 style = MaterialTheme.typography.labelMedium,
@@ -345,6 +364,55 @@ private fun AttentionCard(item: HomeViewModel.AttentionItem, onClick: () -> Unit
             )
         }
     }
+}
+
+@Composable
+private fun AttentionAlertRow(alert: HomeViewModel.AttentionAlert) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                deadlineIcon(alert.type),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = "${alert.type.label} · ${Dates.formatShort(alert.dueDate)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        StatusPill(
+            text = Dates.countdownShort(alert.dueDate),
+            tone = deadlineTone(alert.daysLeft),
+        )
+    }
+}
+
+private fun deadlineTone(daysLeft: Long): PillTone = when {
+    daysLeft < 0 -> PillTone.Urgent
+    daysLeft <= 7 -> PillTone.Warning
+    else -> PillTone.Neutral
+}
+
+private fun deadlineIcon(type: DeadlineType): ImageVector = when (type) {
+    DeadlineType.RETURN -> AppIcons.schedule
+    DeadlineType.WARRANTY, DeadlineType.EXTENDED_WARRANTY -> AppIcons.shield
+    DeadlineType.REPAIR -> AppIcons.claims
+    DeadlineType.REPLACEMENT -> AppIcons.restore
+    DeadlineType.SUBSCRIPTION_RENEWAL -> AppIcons.notifications
+    DeadlineType.MAINTENANCE -> AppIcons.tune
+    DeadlineType.CUSTOM -> AppIcons.calendar
 }
 
 @Composable
