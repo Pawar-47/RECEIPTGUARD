@@ -89,10 +89,13 @@ jobs:
           ./gradlew assembleRelease bundleRelease \
             -Preceiptguard.versionName="$VERSION_NAME" \
             -Preceiptguard.versionCode="$VERSION_CODE" \
+            --stacktrace \
             --console=plain > release.log 2>&1
           status=$?
           echo "===== release diagnostics ====="
-          grep -E "^e: |^Error:|error:|FAILURE:|Execution failed|Caused by:|What went wrong|^> " release.log | head -80
+          grep -E "^e: |^ERROR|^Error|error:|FAILURE:|Execution failed|What went wrong|Caused by:" release.log | head -80
+          echo "----- tail of release.log -----"
+          tail -n 40 release.log
           echo "===== end diagnostics (exit $status) ====="
           exit $status
 
