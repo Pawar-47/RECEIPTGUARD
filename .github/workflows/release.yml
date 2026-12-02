@@ -38,9 +38,9 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # A tag names the version. A push to `main` uses `receiptguard.versionName`,
-      # and one release is published per push, so a release with fresh, signed
-      # artifacts is always on the page and no tag has to be guessed.
+      # A tag names both the release and its version. A push to `main` publishes
+      # its own release, `v<versionName>+<run number>`, so the newest build is
+      # always a new entry on the page, never an edit inside an older one.
       - name: Work out the version
         id: version
         env:
@@ -52,7 +52,8 @@ jobs:
           if [ "$REF_TYPE" = "tag" ]; then
             tag="$REF_NAME"
           else
-            tag="v$(grep -E '^receiptguard\.versionName=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')"
+            version="$(grep -E '^receiptguard\.versionName=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')"
+            tag="v$version+$BUILD_NUMBER"
           fi
           {
             echo "tag=$tag" >> "$GITHUB_OUTPUT"

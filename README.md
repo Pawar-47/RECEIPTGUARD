@@ -145,9 +145,9 @@ Locally, with a JDK 17 and the Android SDK installed:
 ## Releasing
 
 The Releases page fills from this repository, with nothing tagged or built by hand: **any** tag is
-published as its own release (`alpha` becomes `alpha`), and every push to `main` republishes
-`v<receiptguard.versionName>` with a fresh APK and AAB and the run number as the version code, so
-the latest signed build is always on the page.
+published as its own release (`alpha` becomes `alpha`), and every push to `main` publishes its own,
+`v<receiptguard.versionName>+<run number>`, with a fresh APK and AAB and the run number as the
+version code, so the newest signed build is always a new entry on the page.
 
 The release carries the APK and the AAB and generates its notes, and the AAB is uploaded to Play
 as a draft when a service account is configured.
