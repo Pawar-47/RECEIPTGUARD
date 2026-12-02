@@ -1,0 +1,156 @@
+package com.receiptguard.data.db.dao
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import com.receiptguard.data.db.entity.ActivityEventEntity
+import com.receiptguard.data.db.entity.AttachmentEntity
+import com.receiptguard.data.db.entity.MerchantEntity
+import com.receiptguard.data.db.entity.PurchaseEntity
+import com.receiptguard.data.db.entity.PurchaseFull
+import com.receiptguard.data.db.entity.PurchaseItemEntity
+import com.receiptguard.data.db.entity.ReceiptDocumentEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface PurchaseDao {
+
+    @Query("SELECT * FROM purchases WHERE isArchived = 0 ORDER BY purchaseDate DESC, id DESC")
+    fun observeActive(): Flow<List<PurchaseEntity>>
+
+    @Query("SELECT * FROM purchases ORDER BY purchaseDate DESC, id DESC")
+    fun observeAll(): Flow<List<PurchaseEntity>>
+
+    @Query("SELECT * FROM purchases WHERE isArchived = 1 ORDER BY purchaseDate DESC, id DESC")
+    fun observeArchived(): Flow<List<PurchaseEntity>>
+
+    @Query("SELECT * FROM purchases WHERE id = :id")
+    fun observeById(id: Long): Flow<PurchaseEntity?>
+
+    @Query("SELECT * FROM purchases WHERE id = :id")
+    suspend fun getById(id: Long): PurchaseEntity?
+
+    @Transaction
+    @Query("SELECT * FROM purchases WHERE id = :id")
+    fun observeFull(id: Long): Flow<PurchaseFull?>
+
+    @Transaction
+    @Query("SELECT * FROM purchases WHERE id = :id")
+    suspend fun getFull(id: Long): PurchaseFull?
+
+    @Query("SELECT COUNT(*) FROM purchases")
+    fun observeCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM purchases")
+    suspend fun count(): Int
+
+    @Query("SELECT COALESCE(SUM(totalAmountMinor), 0) FROM purchases WHERE isArchived = 0")
+    fun observeProtectedValueMinor(): Flow<Long>
+
+    @Query("SELECT * FROM purchases WHERE isArchived = 0 ORDER BY updatedAt DESC LIMIT :limit")
+    fun observeRecent(limit: Int): Flow<List<PurchaseEntity>>
+
+    @Insert
+    suspend fun insert(purchase: PurchaseEntity): Long
+
+    @Update
+    suspend fun update(purchase: PurchaseEntity)
+
+    @Delete
+    suspend fun delete(purchase: PurchaseEntity)
+
+    @Query("DELETE FROM purchases WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("SELECT * FROM purchases")
+    suspend fun getAll(): List<PurchaseEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(purchases: List<PurchaseEntity>)
+
+    // Items
+
+    @Insert
+    suspend fun insertItems(items: List<PurchaseItemEntity>)
+
+    @Insert
+    suspend fun insertItem(item: PurchaseItemEntity): Long
+
+    @Query("DELETE FROM purchase_items WHERE purchaseId = :purchaseId")
+    suspend fun deleteItemsFor(purchaseId: Long)
+
+    @Query("SELECT * FROM purchase_items WHERE purchaseId = :purchaseId ORDER BY position")
+    fun observeItems(purchaseId: Long): Flow<List<PurchaseItemEntity>>
+
+    @Query("SELECT * FROM purchase_items")
+    suspend fun getAllItems(): List<PurchaseItemEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAllItems(items: List<PurchaseItemEntity>)
+
+    // Receipt pages
+
+    @Insert
+    suspend fun insertDocument(document: ReceiptDocumentEntity): Long
+
+    @Query("SELECT * FROM receipt_documents WHERE purchaseId = :purchaseId ORDER BY pageIndex")
+    fun observeDocuments(purchaseId: Long): Flow<List<ReceiptDocumentEntity>>
+
+    @Query("SELECT * FROM receipt_documents WHERE purchaseId = :purchaseId ORDER BY pageIndex")
+    suspend fun getDocuments(purchaseId: Long): List<ReceiptDocumentEntity>
+
+    @Query("SELECT * FROM receipt_documents ORDER BY purchaseId, pageIndex")
+    suspend fun getAllDocuments(): List<ReceiptDocumentEntity>
+
+    @Query("SELECT * FROM receipt_documents WHERE sha256 = :sha256 LIMIT 1")
+    suspend fun findByHash(sha256: String): ReceiptDocumentEntity?
+
+    @Query("DELETE FROM receipt_documents WHERE id = :id")
+    suspend fun deleteDocument(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAllDocuments(documents: List<ReceiptDocumentEntity>)
+
+    // Attachments
+
+    @Insert
+    suspend fun insertAttachment(attachment: AttachmentEntity): Long
+
+    @Query("SELECT * FROM attachments WHERE purchaseId = :purchaseId ORDER BY createdAt")
+    fun observeAttachments(purchaseId: Long): Flow<List<AttachmentEntity>>
+
+    @Query("SELECT * FROM attachments WHERE purchaseId = :purchaseId ORDER BY createdAt")
+    suspend fun getAttachments(purchaseId: Long): List<AttachmentEntity>
+
+    @Query("SELECT * FROM attachments")
+    suspend fun getAllAttachments(): List<AttachmentEntity>
+
+    @Query("DELETE FROM attachments WHERE id = :id")
+    suspend fun deleteAttachment(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAllAttachments(attachments: List<AttachmentEntity>)
+
+    // Merchants
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMerchant(merchant: MerchantEntity): Long
+
+    @Query("SELECT * FROM merchants WHERE name = :name LIMIT 1")
+    suspend fun findMerchant(name: String): MerchantEntity?
+
+    @Query("SELECT * FROM merchants ORDER BY name")
+    fun observeMerchants(): Flow<List<MerchantEntity>>
+
+    @Query("SELECT * FROM merchants ORDER BY name")
+    suspend fun getMerchants(): List<MerchantEntity>
+
+    // Timeline
+
+    @Insert
+    suspend fun insertActivityEvent(event: ActivityEventEntity): Long
+}

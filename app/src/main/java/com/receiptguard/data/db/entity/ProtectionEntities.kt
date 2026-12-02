@@ -1,0 +1,210 @@
+package com.receiptguard.data.db.entity
+
+import androidx.room.ColumnInfo
+import androidx.room.Embedded
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import androidx.room.Relation
+import com.receiptguard.domain.model.ActivityType
+import com.receiptguard.domain.model.ClaimStatus
+import com.receiptguard.domain.model.ClaimType
+import com.receiptguard.domain.model.DeadlineStatus
+import com.receiptguard.domain.model.DeadlineType
+import com.receiptguard.domain.model.ReminderState
+import com.receiptguard.domain.model.RepairStatus
+import com.receiptguard.domain.model.WarrantyType
+import java.time.Instant
+import java.time.LocalDate
+
+/**
+ * A date that matters for a purchase. Warranty coverage is a separate concept
+ * ([WarrantyEntity]); a deadline only tracks when something is due.
+ */
+@Entity(
+    tableName = "deadlines",
+    foreignKeys = [
+        ForeignKey(
+            entity = PurchaseEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["purchaseId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["purchaseId"]), Index(value = ["dueDate"]), Index(value = ["status"])],
+)
+data class DeadlineEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val purchaseId: Long,
+    val type: DeadlineType,
+    val status: DeadlineStatus = DeadlineStatus.ACTIVE,
+    val startDate: LocalDate? = null,
+    val dueDate: LocalDate,
+    val notes: String = "",
+    val createdAt: Instant,
+    val updatedAt: Instant,
+)
+
+/** One scheduled notification for one deadline. A deadline may have many. */
+@Entity(
+    tableName = "reminders",
+    foreignKeys = [
+        ForeignKey(
+            entity = DeadlineEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["deadlineId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["deadlineId"]), Index(value = ["triggerAt"]), Index(value = ["state"])],
+)
+data class ReminderEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val deadlineId: Long,
+    val triggerAt: Instant,
+    /** Days before the due date, or null for a custom one-off reminder. */
+    val offsetDays: Int? = null,
+    val state: ReminderState = ReminderState.SCHEDULED,
+    val firedAt: Instant? = null,
+    val createdAt: Instant,
+)
+
+/**
+ * A coverage period. One product can carry several independent coverages
+ * (manufacturer, seller, extended), so this is never folded into a deadline.
+ */
+@Entity(
+    tableName = "warranties",
+    foreignKeys = [
+        ForeignKey(
+            entity = PurchaseEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["purchaseId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["purchaseId"]), Index(value = ["endDate"])],
+)
+data class WarrantyEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val purchaseId: Long,
+    val type: WarrantyType = WarrantyType.MANUFACTURER,
+    val provider: String = "",
+    val startDate: LocalDate,
+    val endDate: LocalDate? = null,
+    val partsCovered: Boolean = true,
+    val labourCovered: Boolean = true,
+    val terms: String = "",
+    val serialNumber: String = "",
+    /** Optional attachment that holds the warranty document. */
+    val documentAttachmentId: Long? = null,
+    val notes: String = "",
+    val createdAt: Instant,
+    val updatedAt: Instant,
+)
+
+@Entity(
+    tableName = "claims",
+    foreignKeys = [
+        ForeignKey(
+            entity = PurchaseEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["purchaseId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["purchaseId"]), Index(value = ["status"]), Index(value = ["openedDate"])],
+)
+data class ClaimEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val purchaseId: Long,
+    val type: ClaimType = ClaimType.REPAIR,
+    val status: ClaimStatus = ClaimStatus.OPEN,
+    val problem: String = "",
+    val referenceNumber: String = "",
+    val contactName: String = "",
+    val contactPhone: String = "",
+    val contactEmail: String = "",
+    val openedDate: LocalDate,
+    val closedDate: LocalDate? = null,
+    val resolution: String = "",
+    val refundAmountMinor: Long? = null,
+    val currencyCode: String = "USD",
+    val notes: String = "",
+    val createdAt: Instant,
+    val updatedAt: Instant,
+)
+
+@Entity(
+    tableName = "repair_records",
+    foreignKeys = [
+        ForeignKey(
+            entity = PurchaseEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["purchaseId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = ClaimEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["claimId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+    ],
+    indices = [Index(value = ["purchaseId"]), Index(value = ["claimId"]), Index(value = ["serviceDate"])],
+)
+data class RepairRecordEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val purchaseId: Long,
+    val claimId: Long? = null,
+    val serviceDate: LocalDate,
+    val description: String,
+    val provider: String = "",
+    val costMinor: Long = 0,
+    val currencyCode: String = "USD",
+    val status: RepairStatus = RepairStatus.COMPLETED,
+    val notes: String = "",
+    val createdAt: Instant,
+)
+
+/** Chronological timeline entry for a purchase or a claim. */
+@Entity(
+    tableName = "activity_events",
+    foreignKeys = [
+        ForeignKey(
+            entity = PurchaseEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["purchaseId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["purchaseId"]), Index(value = ["claimId"]), Index(value = ["occurredAt"])],
+)
+data class ActivityEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val purchaseId: Long,
+    val claimId: Long? = null,
+    val type: ActivityType,
+    val title: String,
+    val detail: String = "",
+    val occurredAt: Instant,
+)
+
+data class DeadlineWithPurchase(
+    @Embedded val deadline: DeadlineEntity,
+    @Relation(parentColumn = "purchaseId", entityColumn = "id")
+    val purchase: PurchaseEntity?,
+)
+
+data class ClaimWithPurchase(
+    @Embedded val claim: ClaimEntity,
+    @Relation(parentColumn = "purchaseId", entityColumn = "id")
+    val purchase: PurchaseEntity?,
+)
+
+data class WarrantyWithPurchase(
+    @Embedded val warranty: WarrantyEntity,
+    @Relation(parentColumn = "purchaseId", entityColumn = "id")
+    val purchase: PurchaseEntity?,
+)
