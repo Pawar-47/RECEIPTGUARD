@@ -60,11 +60,13 @@ class ProtectionRepository @Inject constructor(
         terms: String,
         serialNumber: String,
         notes: String,
+        purchaseItemId: Long? = null,
     ): Long = database.withTransaction {
         val now = Instant.now(clock)
         val id = protectionDao.insertWarranty(
             WarrantyEntity(
                 purchaseId = purchaseId,
+                purchaseItemId = purchaseItemId,
                 type = type,
                 provider = provider.trim(),
                 startDate = startDate,

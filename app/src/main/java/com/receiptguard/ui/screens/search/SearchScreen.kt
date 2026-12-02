@@ -1,20 +1,24 @@
 package com.receiptguard.ui.screens.search
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +28,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,6 +66,7 @@ fun SearchScreen(
             Text(
                 text = "Search",
                 style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = "Every receipt, note and serial number stays searchable offline.",
@@ -68,31 +75,16 @@ fun SearchScreen(
             )
         }
 
-        OutlinedTextField(
-            value = query,
+        SearchField(
+            query = query,
             onValueChange = { value ->
                 query = value
                 viewModel.setQuery(value.text)
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Dimens.pageMargin),
-            placeholder = { Text("Search product, store, serial or note") },
-            leadingIcon = { Icon(AppIcons.search, contentDescription = null, modifier = Modifier.size(20.dp)) },
-            trailingIcon = {
-                if (query.text.isNotEmpty()) {
-                    IconButton(
-                        onClick = {
-                            query = TextFieldValue("")
-                            viewModel.setQuery("")
-                        },
-                    ) {
-                        Icon(AppIcons.close, contentDescription = "Clear search")
-                    }
-                }
+            onClear = {
+                query = TextFieldValue("")
+                viewModel.setQuery("")
             },
-            singleLine = true,
-            shape = MaterialTheme.shapes.medium,
         )
 
         when {
@@ -148,11 +140,94 @@ fun SearchScreen(
     }
 }
 
+/**
+ * A compact field in the inset-group style of the rest of the app: a single line of body text on
+ * a soft grey field. It is smaller than the heading above it and its placeholder is quiet, so the
+ * screen reads as a search field rather than an oversized box.
+ */
+@Composable
+private fun SearchField(
+    query: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    onClear: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Dimens.pageMargin)
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                RoundedCornerShape(10.dp),
+            ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 40.dp)
+                .padding(horizontal = Dimens.gutterMd, vertical = Dimens.gutterSm),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                AppIcons.search,
+                contentDescription = null,
+                modifier = Modifier.size(17.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            BasicTextField(
+                value = query,
+                onValueChange = onValueChange,
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                decorationBox = { innerTextField ->
+                    Box {
+                        if (query.text.isEmpty()) {
+                            Text(
+                                text = "Search product, store or serial",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.outline,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        innerTextField()
+                    }
+                },
+            )
+            if (query.text.isNotEmpty()) {
+                Surface(
+                    onClick = onClear,
+                    shape = CircleShape,
+                    color = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(28.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            AppIcons.close,
+                            contentDescription = "Clear search",
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun SearchResultRow(purchase: PurchaseEntity, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        color = androidx.compose.ui.graphics.Color.Transparent,
+        color = Color.Transparent,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -167,7 +242,10 @@ private fun SearchResultRow(purchase: PurchaseEntity, onClick: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f),
             ) {
-                Avatar(initials = initialsOf(purchase.title), seed = purchase.title)
+                Avatar(
+                    initials = initialsOf(purchase.merchantName.ifBlank { purchase.title }),
+                    seed = purchase.merchantName.ifBlank { purchase.title },
+                )
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
                     Text(
                         text = purchase.title,

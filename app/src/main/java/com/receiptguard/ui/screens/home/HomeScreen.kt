@@ -34,7 +34,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.receiptguard.core.util.Dates
 import com.receiptguard.core.util.Money
 import com.receiptguard.data.db.entity.PurchaseEntity
-import com.receiptguard.domain.model.DeadlineType
 import com.receiptguard.ui.components.EmptyState
 import com.receiptguard.ui.components.RoundIconButton
 import com.receiptguard.ui.components.StatusPill
@@ -43,6 +42,7 @@ import com.receiptguard.ui.components.initialsOf
 import com.receiptguard.ui.icons.AppIcons
 import com.receiptguard.ui.theme.Dimens
 import com.receiptguard.ui.theme.extended
+import java.time.LocalDate
 
 @Composable
 fun HomeScreen(
@@ -126,9 +126,10 @@ private fun HomeHeader(onOpenSettings: () -> Unit) {
         ) {
             Surface(
                 shape = CircleShape,
-                // Graphite and silver: the shield marks the vault, it is not a status.
-                color = MaterialTheme.colorScheme.inverseSurface,
-                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                // A soft tint of the brand blue: an emblem with character, not a status and
+                // never the flat black it was.
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                contentColor = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(32.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -148,11 +149,13 @@ private fun HomeHeader(onOpenSettings: () -> Unit) {
         ) {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                // A whisper of blue behind the device's own state, so the row has colour
+                // without turning the label into a badge.
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.07f),
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.border(
                     1.dp,
-                    MaterialTheme.colorScheme.outlineVariant,
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
                     CircleShape,
                 ),
             ) {
@@ -165,7 +168,7 @@ private fun HomeHeader(onOpenSettings: () -> Unit) {
                         AppIcons.verified,
                         contentDescription = null,
                         modifier = Modifier.size(15.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = MaterialTheme.colorScheme.primary,
                     )
                     Text(
                         text = "On this device",
@@ -192,7 +195,11 @@ private fun ProtectedValueCard(
     onOpenDeadlines: (String?) -> Unit,
     onOpenClaims: () -> Unit,
 ) {
-    CardShell(onClick = onOpenValue) {
+    // A faint blue wash, so the summary reads as the vault's own card rather than a blank one.
+    CardShell(
+        onClick = onOpenValue,
+        container = MaterialTheme.colorScheme.primary.copy(alpha = 0.05f),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -214,8 +221,9 @@ private fun ProtectedValueCard(
                 Surface(
                     onClick = onOpenLatest,
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // A light blue action, rather than a grey label that read as disabled.
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    contentColor = MaterialTheme.colorScheme.primary,
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
@@ -438,68 +446,17 @@ private fun AttentionCard(item: HomeViewModel.AttentionItem, onClick: () -> Unit
                 }
             }
 
-            // One receipt, one transaction: its products are named here without their prices
-            // and without the total, because this section is about what closes, not what it cost.
-            if (item.products.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
-                    Text(
-                        text = if (item.products.size == 1) {
-                            "On this receipt"
-                        } else {
-                            "${item.products.size} products on this receipt"
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    item.products.take(4).forEach { product ->
-                        Text(
-                            text = if (product.quantity > 1.0) {
-                                "${quantityText(product.quantity)} × ${product.name}"
-                            } else {
-                                product.name
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+            // One receipt, one transaction: every product has its own row, and its return
+            // window and warranty are read apart, so four products never share a countdown.
+            Column {
+                item.products.forEachIndexed { index, product ->
+                    if (index > 0) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.padding(vertical = Dimens.gutterSm),
                         )
                     }
-                    if (item.products.size > 4) {
-                        Text(
-                            text = "+${item.products.size - 4} more on this receipt",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            // Return and warranty are counted apart: each row carries its own date and colour.
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(Dimens.gutterMd),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
-                ) {
-                    item.alerts.forEachIndexed { index, alert ->
-                        if (index > 0) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(1.dp),
-                            ) {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.outlineVariant,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {}
-                            }
-                        }
-                        DeadlineRow(alert = alert)
-                    }
+                    ProductDeadlineRow(product = product)
                 }
             }
 
@@ -509,10 +466,10 @@ private fun AttentionCard(item: HomeViewModel.AttentionItem, onClick: () -> Unit
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = if (item.alerts.size == 1) {
-                        "1 deadline on this receipt"
+                    text = if (item.products.size == 1) {
+                        "1 product on this receipt"
                     } else {
-                        "${item.alerts.size} deadlines on this receipt"
+                        "${item.products.size} products on this receipt"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -538,37 +495,52 @@ private fun AttentionCard(item: HomeViewModel.AttentionItem, onClick: () -> Unit
     }
 }
 
+/** One product of a receipt, with its own return window and its own warranty. */
 @Composable
-private fun DeadlineRow(alert: HomeViewModel.AttentionAlert) {
+private fun ProductDeadlineRow(product: HomeViewModel.ProductDeadline) {
+    Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
+        Text(
+            text = product.name,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        DeadlineCell(label = "Return", date = product.returnDate, days = product.returnDays)
+        DeadlineCell(label = "Warranty", date = product.warrantyDate, days = product.warrantyDays)
+    }
+}
+
+/**
+ * One date of one product, with its own countdown and its own tone. A passed return window
+ * is red while a warranty of a year away is still green, even on the same product.
+ */
+@Composable
+private fun DeadlineCell(label: String, date: LocalDate?, days: Long?) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(58.dp),
+        )
+        Text(
+            text = date?.let { Dates.formatShort(it) } ?: "Not stated",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                deadlineIcon(alert.type),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = deadlineLabel(alert),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        )
+        if (date != null && days != null) {
+            StatusPill(
+                text = if (days < 0) "Passed" else Dates.countdownShort(date),
+                tone = deadlineTone(days),
             )
         }
-        Spacer(Modifier.width(Dimens.gutterSm))
-        StatusPill(
-            text = Dates.countdownShort(alert.dueDate),
-            tone = deadlineTone(alert.daysLeft),
-        )
     }
 }
 
@@ -700,6 +672,7 @@ private fun RecentPurchaseRow(
 @Composable
 private fun CardShell(
     onClick: (() -> Unit)? = null,
+    container: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(20.dp)
@@ -717,14 +690,14 @@ private fun CardShell(
         Surface(
             onClick = onClick,
             shape = shape,
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            color = container,
             contentColor = MaterialTheme.colorScheme.onSurface,
             modifier = modifier,
         ) { body() }
     } else {
         Surface(
             shape = shape,
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            color = container,
             contentColor = MaterialTheme.colorScheme.onSurface,
             modifier = modifier,
         ) { body() }
@@ -757,24 +730,6 @@ private fun RoundIconTile(icon: ImageVector, tint: Color) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
         }
     }
-}
-
-/** "Return by Dec 18" and "Warranty to Nov 18, 2028" say what the date is for. */
-private fun deadlineLabel(alert: HomeViewModel.AttentionAlert): String = when (alert.type) {
-    DeadlineType.RETURN -> "Return by ${Dates.formatShort(alert.dueDate)}"
-    DeadlineType.WARRANTY, DeadlineType.EXTENDED_WARRANTY ->
-        "Warranty to ${Dates.formatShort(alert.dueDate)}"
-    else -> "${alert.type.label} · ${Dates.formatShort(alert.dueDate)}"
-}
-
-private fun deadlineIcon(type: DeadlineType): ImageVector = when (type) {
-    DeadlineType.RETURN -> AppIcons.schedule
-    DeadlineType.WARRANTY, DeadlineType.EXTENDED_WARRANTY -> AppIcons.verified
-    DeadlineType.REPAIR -> AppIcons.claims
-    DeadlineType.REPLACEMENT -> AppIcons.restore
-    DeadlineType.SUBSCRIPTION_RENEWAL -> AppIcons.notifications
-    DeadlineType.MAINTENANCE -> AppIcons.tune
-    DeadlineType.CUSTOM -> AppIcons.calendar
 }
 
 /** "1", "2", "1.5": a whole quantity carries no decimal point. */

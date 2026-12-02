@@ -75,7 +75,9 @@ interface PurchaseDao {
             (SELECT MIN(d.dueDate) FROM deadlines d
                 WHERE d.purchaseId = p.id AND d.status = :activeStatus AND d.type = :returnType) AS nextReturnDue,
             (SELECT MAX(w.endDate) FROM warranties w WHERE w.purchaseId = p.id) AS warrantyEnd,
-            (SELECT COUNT(*) FROM claims c WHERE c.purchaseId = p.id AND c.status IN (:openStatuses)) AS openClaims
+            (SELECT COUNT(*) FROM claims c WHERE c.purchaseId = p.id AND c.status IN (:openStatuses)) AS openClaims,
+            (SELECT COUNT(*) FROM purchase_items i WHERE i.purchaseId = p.id) AS itemCount,
+            (SELECT GROUP_CONCAT(i.name, ', ') FROM purchase_items i WHERE i.purchaseId = p.id) AS itemNames
         FROM purchases p
         WHERE p.isArchived = 0
         ORDER BY p.purchaseDate DESC, p.id DESC

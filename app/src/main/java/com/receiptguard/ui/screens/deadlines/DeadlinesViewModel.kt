@@ -65,22 +65,29 @@ class DeadlinesViewModel @Inject constructor(
 
     private val data = combine(
         deadlineRepository.observeActive(),
-        purchaseRepository.observePurchases(),
-    ) { deadlines, purchases -> deadlines to purchases }
+        purchaseRepository.observePurchasesWithItems(),
+    ) { deadlines, receipts ->
+        val itemsById = receipts.flatMap { it.items }.associateBy { it.id }
+        deadlines to itemsById
+    }
 
     val state: StateFlow<UiState> = combine(
         data,
         filter,
         sheetOpen,
-    ) { (deadlines, purchases), activeFilter, isSheetOpen ->
+    ) { (deadlines, itemsById), activeFilter, isSheetOpen ->
         val today = LocalDate.now(clock)
         val items = deadlines
             .mapNotNull { row ->
                 val purchase = row.purchase ?: return@mapNotNull null
+                // A deadline on one product is named after it, never after a sibling product.
+                val productName = row.deadline.purchaseItemId
+                    ?.let { itemsById[it]?.name }
+                    ?.takeIf { it.isNotBlank() }
                 Item(
                     deadline = row.deadline,
                     purchaseId = purchase.id,
-                    title = purchase.title,
+                    title = productName ?: purchase.title,
                     merchant = purchase.merchantName,
                     days = ChronoUnit.DAYS.between(today, row.deadline.dueDate),
                 )
@@ -92,7 +99,7 @@ class DeadlinesViewModel @Inject constructor(
             filter = activeFilter,
             groups = bucket(items),
             activeCount = deadlines.size,
-            purchases = purchases,
+            purchases = receipts.map { it.purchase },
             sheetOpen = isSheetOpen,
         )
     }.stateIn(

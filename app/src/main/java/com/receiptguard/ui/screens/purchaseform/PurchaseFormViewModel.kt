@@ -276,25 +276,67 @@ class PurchaseFormViewModel @Inject constructor(
             val id = purchaseRepository.save(draft)
 
             // Deadlines and warranties are only seeded for a brand-new purchase so editing
-            // never multiplies them.
+            // never multiplies them. Each product gets its own records, so changing one
+            // product's date never moves another product's.
             if (!current.isEditing) {
-                current.returnDate?.let { due ->
-                    deadlineRepository.create(id, DeadlineType.RETURN, due, current.purchaseDate)
+                val savedItems = if (current.items.isEmpty()) {
+                    emptyList()
+                } else {
+                    purchaseRepository.observeItems(id).first()
                 }
-                current.warrantyEndDate?.let { end ->
-                    protectionRepository.addWarranty(
-                        purchaseId = id,
-                        type = WarrantyType.MANUFACTURER,
-                        provider = current.merchant,
-                        startDate = current.purchaseDate,
-                        endDate = end,
-                        partsCovered = true,
-                        labourCovered = true,
-                        terms = "",
-                        serialNumber = current.serialNumber,
-                        notes = "",
-                    )
-                    deadlineRepository.create(id, DeadlineType.WARRANTY, end, current.purchaseDate)
+                if (savedItems.isEmpty()) {
+                    current.returnDate?.let { due ->
+                        deadlineRepository.create(id, DeadlineType.RETURN, due, current.purchaseDate)
+                    }
+                    current.warrantyEndDate?.let { end ->
+                        protectionRepository.addWarranty(
+                            purchaseId = id,
+                            type = WarrantyType.MANUFACTURER,
+                            provider = current.merchant,
+                            startDate = current.purchaseDate,
+                            endDate = end,
+                            partsCovered = true,
+                            labourCovered = true,
+                            terms = "",
+                            serialNumber = current.serialNumber,
+                            notes = "",
+                        )
+                        deadlineRepository.create(id, DeadlineType.WARRANTY, end, current.purchaseDate)
+                    }
+                } else {
+                    savedItems.forEach { item ->
+                        current.returnDate?.let { due ->
+                            deadlineRepository.create(
+                                purchaseId = id,
+                                type = DeadlineType.RETURN,
+                                dueDate = due,
+                                startDate = current.purchaseDate,
+                                purchaseItemId = item.id,
+                            )
+                        }
+                        current.warrantyEndDate?.let { end ->
+                            protectionRepository.addWarranty(
+                                purchaseId = id,
+                                type = WarrantyType.MANUFACTURER,
+                                provider = current.merchant,
+                                startDate = current.purchaseDate,
+                                endDate = end,
+                                partsCovered = true,
+                                labourCovered = true,
+                                terms = "",
+                                serialNumber = current.serialNumber,
+                                notes = "",
+                                purchaseItemId = item.id,
+                            )
+                            deadlineRepository.create(
+                                purchaseId = id,
+                                type = DeadlineType.WARRANTY,
+                                dueDate = end,
+                                startDate = current.purchaseDate,
+                                purchaseItemId = item.id,
+                            )
+                        }
+                    }
                 }
             }
 

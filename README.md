@@ -16,7 +16,7 @@ in `stitch_receiptguard_mobile_app_design/`.
 | Area | State |
 | --- | --- |
 | Design system (colours, type, spacing, shapes) | Ported from the Stitch design system, light and dark |
-| Database (13 entities, FTS index, foreign keys, indexes) | Complete, schema version 1, exported |
+| Database (13 entities, FTS index, foreign keys, indexes) | Complete, schema version 2 (each deadline and warranty can name a product) |
 | Purchase CRUD, items, archive, delete, timeline | Complete |
 | Deadlines (8 types), statuses, per-deadline reminders | Complete |
 | Reminder engine (AlarmManager + WorkManager repair, boot recovery, snooze, handled) | Complete |
@@ -92,19 +92,25 @@ com.receiptguard
   or the other way round makes them add up is the reading used — and it is shown in the review.
   Two readings that both add up are ambiguous, so the receipt is left as read.
 - **A multi-product receipt is one purchase.** The products of one receipt are its lines,
-  each with its own price, and the receipt keeps the transaction total: three products bought
-  together are never three purchases in the counts or the protected value.
+  each with its own price, and the receipt keeps the transaction total: four products bought
+  together are never four purchases in the counts or the protected value. Every product is
+  saved, shown on the purchase and listed on the Purchases screen and in Needs Attention.
+- **Each product is protected on its own.** A deadline or a warranty can name one product, so
+  four products on one receipt carry four return windows and four warranties; each is coloured
+  by its own time left, and editing one never moves another.
 - **The same receipt is saved once.** A photograph taken again or read again is matched on the
   shop, the day, the amount and the printed reference — never on the file, never on product
   names alone — and the check runs again the moment it is saved, so a receipt offers the saved
   purchase however it reached the form; its prompt has three actions — open the saved receipt,
   save this one anyway, or don't add it.
 - **One concern, one card.** A receipt's return window and its warranty share one card, named
-  after the store and listing every product it contains without their prices; each deadline keeps
-  its own date and countdown, and the receipt's total stays out of this section.
+  after the store; each product has its own row with a Return column and a Warranty column, each
+  cell coloured by its own time left, and prices stay out of this section.
 - **The purchase summary is a dashboard.** The protected value opens the vault, "Purchases" opens
   the purchases, "Return windows" and "Warranties" open the deadlines on that filter, and
   "Open claims" opens claims: each tile is a tap target of its own.
+- **Search is one quiet field.** It is smaller than the heading above it, its placeholder is grey,
+  and it sits in a 40dp inset field rather than a tall outlined box.
 - **Return and warranty are counted apart.** Each deadline row carries its own deadline and
   countdown, in five steps of time left — a product can be days from its return window with a
   year of cover left.

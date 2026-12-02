@@ -33,7 +33,7 @@ import com.receiptguard.data.db.entity.WarrantyEntity
         ActivityEventEntity::class,
         PurchaseFtsEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

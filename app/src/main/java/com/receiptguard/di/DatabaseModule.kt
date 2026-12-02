@@ -28,8 +28,26 @@ object DatabaseModule {
     fun provideDatabase(@ApplicationContext context: Context): ReceiptGuardDatabase =
         Room.databaseBuilder(context, ReceiptGuardDatabase::class.java, DATABASE_NAME)
             .addCallback(SeedCallback)
+            .addMigrations(MIGRATION_1_2)
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
             .build()
+
+    /**
+     * A deadline or a warranty can name one product on a receipt. The columns are added, never
+     * rewritten: a record saved before this change stays the receipt's own, with null.
+     */
+    private val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE deadlines ADD COLUMN purchaseItemId INTEGER")
+            db.execSQL("ALTER TABLE warranties ADD COLUMN purchaseItemId INTEGER")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_deadlines_purchaseItemId ON deadlines(purchaseItemId)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_warranties_purchaseItemId ON warranties(purchaseItemId)",
+            )
+        }
+    }
 
     @Provides
     fun providePurchaseDao(database: ReceiptGuardDatabase): PurchaseDao = database.purchaseDao()

@@ -36,12 +36,22 @@ import kotlinx.serialization.Serializable
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["purchaseId"]), Index(value = ["dueDate"]), Index(value = ["status"])],
+    indices = [
+        Index(value = ["purchaseId"]),
+        Index(value = ["purchaseItemId"]),
+        Index(value = ["dueDate"]),
+        Index(value = ["status"]),
+    ],
 )
 @Serializable
 data class DeadlineEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val purchaseId: Long,
+    /**
+     * The product on the receipt this deadline belongs to, or null when it belongs to the
+     * whole receipt. Four products can each carry their own return window this way.
+     */
+    val purchaseItemId: Long? = null,
     val type: DeadlineType,
     val status: DeadlineStatus = DeadlineStatus.ACTIVE,
     @Serializable(with = NullableLocalDateIsoSerializer::class)
@@ -97,12 +107,21 @@ data class ReminderEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["purchaseId"]), Index(value = ["endDate"])],
+    indices = [
+        Index(value = ["purchaseId"]),
+        Index(value = ["purchaseItemId"]),
+        Index(value = ["endDate"]),
+    ],
 )
 @Serializable
 data class WarrantyEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val purchaseId: Long,
+    /**
+     * The product on the receipt this coverage belongs to, or null for the whole receipt, so
+     * two products on one receipt can end their cover on different days.
+     */
+    val purchaseItemId: Long? = null,
     val type: WarrantyType = WarrantyType.MANUFACTURER,
     val provider: String = "",
     @Serializable(with = LocalDateIsoSerializer::class)

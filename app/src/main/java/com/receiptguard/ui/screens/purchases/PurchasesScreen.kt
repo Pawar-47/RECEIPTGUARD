@@ -264,7 +264,10 @@ private fun PurchaseCard(row: PurchaseSummary, onClick: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f),
             ) {
-                Avatar(initials = initialsOf(purchase.title), seed = purchase.title)
+                Avatar(
+                    initials = initialsOf(purchase.merchantName.ifBlank { purchase.title }),
+                    seed = purchase.merchantName.ifBlank { purchase.title },
+                )
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
                     Text(
                         text = purchase.title,
@@ -281,6 +284,16 @@ private fun PurchaseCard(row: PurchaseSummary, onClick: () -> Unit) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    // One receipt can hold several products: they are listed here, not hidden.
+                    if (row.itemCount > 1) {
+                        Text(
+                            text = "${row.itemCount} products · ${row.itemNames.orEmpty()}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
             Spacer(Modifier.width(Dimens.gutterSm))

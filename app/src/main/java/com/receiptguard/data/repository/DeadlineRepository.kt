@@ -43,11 +43,13 @@ class DeadlineRepository @Inject constructor(
         dueDate: LocalDate,
         startDate: LocalDate? = null,
         notes: String = "",
+        purchaseItemId: Long? = null,
     ): Long {
         val now = Instant.now(clock)
         val id = deadlineDao.insert(
             DeadlineEntity(
                 purchaseId = purchaseId,
+                purchaseItemId = purchaseItemId,
                 type = type,
                 startDate = startDate,
                 dueDate = dueDate,
