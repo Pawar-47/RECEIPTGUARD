@@ -76,7 +76,14 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
+            // Without a release key, Android's own debug key signs the build, so the APK
+            // installs on a device for testing. Play needs the real key from
+            // keystore.properties, which replaces this the moment it is configured.
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 

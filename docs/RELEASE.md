@@ -38,12 +38,12 @@ keyAlias=receiptguard
 keyPassword=…
 ```
 
-`./gradlew assembleRelease bundleRelease` then produces a signed APK and AAB. Without that
-file the same commands still succeed and produce unsigned artifacts, which is what CI does.
-
-Keep the key and its passwords somewhere safe and private: an app already in Play keeps working
-only while it is signed with the same key, and Play will not accept a replacement key for an
-existing listing.
+`./gradlew assembleRelease bundleRelease` then produces a signed APK and AAB. Until that file is
+written, Android's own debug key (`~/.android/debug.keystore`, which Gradle creates when it is
+missing) signs the release: the APK installs on a device for testing, and the workflow warns about
+it, but Play only accepts the real key. Keep that key and its passwords somewhere safe and private:
+an app already in Play keeps working only while it is signed with the same key, and Play will not
+accept a replacement key for an existing listing.
 
 ## Signing on CI
 

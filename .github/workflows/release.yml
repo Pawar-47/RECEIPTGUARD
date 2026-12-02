@@ -117,7 +117,7 @@ jobs:
             } > keystore.properties
             echo "Signing with the configured key."
           else
-            echo "::warning::No signing key is configured, so the release artifacts will be unsigned."
+            echo "::warning::No release key is configured, so Android's standard debug key signs these artifacts: they install on a device, but Play needs the real key."
           fi
 
       - name: Build the release

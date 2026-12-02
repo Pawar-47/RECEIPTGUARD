@@ -71,9 +71,8 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # Without a signing key this is an unsigned release APK: it proves R8, the
-      # resource shrinking and the keep rules, and the signed builds come from the
-      # Release workflow on a version tag.
+      # Without a release key this is signed with Android's standard debug key:
+      # it proves R8, shrinking and the keep rules, and it installs on a device.
       - name: Build the release
         run: |
           set +e
@@ -85,10 +84,10 @@ jobs:
           echo "===== end diagnostics (exit $status) ====="
           exit $status
 
-      - name: Upload the unsigned release APK
+      - name: Upload the release APK
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: receiptguard-release-apk-unsigned
+          name: receiptguard-release-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: warn

@@ -148,12 +148,13 @@ released. Nothing has to be tagged or built by hand: the workflow creates the ta
 when they are missing and does nothing when they exist.
 
 The release carries the APK and the AAB and generates its notes, and the AAB is uploaded to Play
-as a draft when a service account is configured. Without a signing key the artifacts are still
-built, unsigned.
+as a draft when a service account is configured.
 
-The release key lives outside the repository; `keystore.properties` and `*.jks` are git-ignored.
-See [docs/RELEASE.md](docs/RELEASE.md) for the signing setup, the repository secrets, the version
-bump and the Play Console checklist.
+**Until the release key is added, Android's standard debug key signs the artifacts** — the workflow
+warns about it — so the APK installs on any device for testing, but Play only accepts the real key
+from `keystore.properties`. The release key lives outside the repository; `keystore.properties` and
+`*.jks` are git-ignored. See [docs/RELEASE.md](docs/RELEASE.md) for the signing setup, the
+repository secrets, the version bump and the Play Console checklist.
 
 
 ## Google Play setup for Pro
