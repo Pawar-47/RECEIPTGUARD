@@ -30,6 +30,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.receiptguard.billing.BillingState
 import com.receiptguard.billing.ProPlan
+import com.receiptguard.core.util.findActivity
 import com.receiptguard.ui.components.ElevatedCard
 import com.receiptguard.ui.components.IconBubble
 import com.receiptguard.ui.components.PillTone
@@ -48,7 +49,7 @@ fun ProScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val activity = com.receiptguard.core.util.findActivity(context)
+    val activity = context.findActivity()
 
     LaunchedEffect(Unit) { viewModel.refresh() }
 

@@ -54,6 +54,11 @@ fun BackupScreen(
     ) { uri ->
         if (uri != null) viewModel.restore(uri)
     }
+    val csvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri ->
+        if (uri != null) viewModel.exportCsv(uri)
+    }
 
     Column(
         modifier = Modifier
@@ -129,6 +134,14 @@ fun BackupScreen(
                 label = "Restore from a backup",
                 onClick = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
                 icon = AppIcons.restore,
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !state.working,
+            )
+
+            SecondaryButton(
+                label = "Export purchases as CSV",
+                onClick = { csvLauncher.launch("receiptguard-purchases-${LocalDate.now()}.csv") },
+                icon = AppIcons.share,
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !state.working,
             )

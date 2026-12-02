@@ -29,7 +29,8 @@ in `stitch_receiptguard_mobile_app_design/`.
 | Settings, app lock preference, reminder schedule, theme | Complete |
 | Pro upgrade via Google Play Billing | Implemented; needs products published in Play Console |
 | Unit tests (reminder policy, money parsing, receipt parsing) | Complete |
-| PDF/CSV export and claim-ready reports | **Not yet built** |
+| CSV export of every purchase | Complete |
+| Claim-ready PDF report per purchase | Complete |
 | App lock enforcement, document viewer | **Not yet built** |
 
 ## Tech stack

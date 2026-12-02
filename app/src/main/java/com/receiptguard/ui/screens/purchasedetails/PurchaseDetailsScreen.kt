@@ -66,6 +66,9 @@ fun PurchaseDetailsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
+    val reportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/pdf"),
+    ) { uri -> if (uri != null) viewModel.exportClaimReport(uri) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(
@@ -163,6 +166,20 @@ fun PurchaseDetailsScreen(
                     modifier = Modifier.weight(1f),
                 )
             }
+
+            SecondaryButton(
+                label = "Export claim-ready PDF",
+                onClick = {
+                    val safeName = purchase.title
+                        .replace(Regex("[^A-Za-z0-9 \\-]"), "")
+                        .trim()
+                        .replace(' ', '-')
+                        .ifBlank { "purchase" }
+                    reportLauncher.launch("receiptguard-$safeName-report.pdf")
+                },
+                icon = AppIcons.pdf,
+                modifier = Modifier.fillMaxWidth(),
+            )
 
             if (state.deadlines.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {

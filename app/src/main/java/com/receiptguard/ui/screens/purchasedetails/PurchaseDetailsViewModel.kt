@@ -3,6 +3,9 @@ package com.receiptguard.ui.screens.purchasedetails
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import android.net.Uri
+import com.receiptguard.data.export.ExportManager
+import com.receiptguard.data.export.ExportResult
 import com.receiptguard.data.db.entity.ActivityEventEntity
 import com.receiptguard.data.db.entity.AttachmentEntity
 import com.receiptguard.data.db.entity.ClaimEntity
@@ -30,6 +33,7 @@ class PurchaseDetailsViewModel @Inject constructor(
     private val purchaseRepository: PurchaseRepository,
     private val deadlineRepository: DeadlineRepository,
     private val protectionRepository: ProtectionRepository,
+    private val exportManager: ExportManager,
     savedStateHandle: SavedStateHandle,
     private val clock: Clock,
 ) : ViewModel() {
@@ -116,6 +120,15 @@ class PurchaseDetailsViewModel @Inject constructor(
         viewModelScope.launch {
             purchaseRepository.delete(purchaseId)
             onDeleted()
+        }
+    }
+
+    fun exportClaimReport(uri: Uri) {
+        viewModelScope.launch {
+            when (val result = exportManager.exportClaimReport(uri, purchaseId)) {
+                is ExportResult.Success -> Unit
+                is ExportResult.Failure -> Unit
+            }
         }
     }
 }
