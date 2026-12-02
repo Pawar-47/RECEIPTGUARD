@@ -822,12 +822,18 @@ object ReceiptParser {
     /** The name and quantity at the start of a row, before its price. */
     private fun rowName(line: String): Row {
         val prices = moneyOn(line)
-        val head = stripRowLabels(line.substring(0, prices.firstOrNull()?.range?.first ?: line.length))
+        val firstStart = prices.firstOrNull()?.range?.first ?: line.length
+        val head = stripRowLabels(trimGlyphs(line.substring(0, firstStart)))
         val quantityMatch = trailingQuantity.find(head)
         val quantity = quantityMatch?.groupValues?.get(1)?.toIntOrNull()
         val namePart = if (quantityMatch != null) head.removeRange(quantityMatch.range) else head
         return Row(itemName(namePart), quantity)
     }
+
+    /** "Qty 1 $" → "Qty 1": the glyph belongs to the price, not to the name. */
+    private fun trimGlyphs(text: String): String =
+        text.trimEnd { it.isWhitespace() || currencyGlyphs.contains(it) || it == ':' || it == '#' }
+            .trim()
 
     private fun quantityOn(line: String): Int? {
         quantityLabel.find(line)?.groupValues?.get(1)?.toIntOrNull()?.let { return it }
