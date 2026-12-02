@@ -3,6 +3,8 @@ package com.receiptguard.ui.screens.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +46,7 @@ import com.receiptguard.ui.theme.Dimens
 import com.receiptguard.ui.theme.PillShape
 import com.receiptguard.ui.theme.extended
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
@@ -148,7 +151,12 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(Dimens.gutterLg)) {
                     Text("Remind me before", style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(Dimens.gutterSm))
-                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                    // Six options wrap onto a second line on a narrow phone instead of
+                    // squeezing "On the day" out of its pill.
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
+                    ) {
                         listOf(30, 14, 7, 3, 1, 0).forEach { offset ->
                             val selected = settings.reminderOffsets.contains(offset)
                             Surface(
@@ -192,7 +200,10 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(Dimens.gutterSm))
-                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
+                    ) {
                         listOf(8, 9, 12, 18, 20).forEach { hour ->
                             val selected = settings.reminderHour == hour
                             Surface(

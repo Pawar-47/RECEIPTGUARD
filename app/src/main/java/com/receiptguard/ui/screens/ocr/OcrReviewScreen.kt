@@ -111,6 +111,15 @@ fun OcrReviewScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd)) {
                     Text("Suggested details", style = MaterialTheme.typography.titleMedium)
                     OutlinedTextField(
+                        value = draft.title,
+                        onValueChange = viewModel::setTitle,
+                        label = { Text("Product name") },
+                        placeholder = { Text("Sony WH-1000XM5") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                    )
+                    OutlinedTextField(
                         value = draft.merchant,
                         onValueChange = viewModel::setMerchant,
                         label = { Text("Store") },
@@ -144,11 +153,46 @@ fun OcrReviewScreen(
                             shape = MaterialTheme.shapes.medium,
                         )
                     }
-                    if (draft.merchant.isBlank() && draft.totalText.isBlank()) {
+                    OutlinedTextField(
+                        value = draft.orderNumber,
+                        onValueChange = viewModel::setOrderNumber,
+                        label = { Text("Order number") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                    )
+                    if (draft.title.isBlank() && draft.merchant.isBlank() && draft.totalText.isBlank()) {
                         StatusPill(
                             text = "Nothing could be read — enter it manually",
                             tone = PillTone.Warning,
                             icon = AppIcons.warning,
+                        )
+                    }
+                }
+            }
+
+            if (draft.items.isNotEmpty()) {
+                ElevatedCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.gutterLg)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                        Text("Items we found", style = MaterialTheme.typography.titleMedium)
+                        draft.items.forEach { name ->
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    AppIcons.check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.extended.success,
+                                )
+                                Text(name, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                        Text(
+                            text = "They are filled into the purchase form, where you can change or remove them.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

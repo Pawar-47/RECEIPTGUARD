@@ -25,7 +25,7 @@ in `stitch_receiptguard_mobile_app_design/`.
 | Full-text search (Room FTS4 over merchant, product, notes, OCR text, serial, order number, items) | Complete |
 | Receipt scanning (ML Kit Document Scanner), gallery and PDF import | Complete |
 | OCR reading of up to three pages, rows rebuilt in reading order | Complete |
-| Layout-independent receipt parsing (either date convention, EU and US amounts) | Complete |
+| Context-aware receipt parsing (product, merchant, date, total, order number) | Complete |
 | OCR review with editable suggestions and duplicate detection | Complete |
 | Backup and restore (versioned ZIP with `backup.json` + original files) | Complete |
 | Settings, reminder schedule, theme | Complete |
@@ -75,6 +75,9 @@ com.receiptguard
 - **OCR reads a receipt, not a template.** A day-first date anywhere on the receipt settles
   the convention for every ambiguous date on it, and only a receipt that settles nothing is
   read by its currency; "1.234,56" and "1,234.56" both read as 1,234.56.
+- **Labels are read as meaning, not as wording.** "Item", "Product", "Description" and "Goods"
+  all name the product, on the line or as a heading above it, and the product, its items and
+  its order number are carried into the purchase as editable suggestions.
 - **One purchase, one attention card.** A return window and a warranty for the same product
   share one card, and each alert keeps its own countdown.
 - **The purchase summary is a gradient card.** An iris-to-violet sweep with white content in

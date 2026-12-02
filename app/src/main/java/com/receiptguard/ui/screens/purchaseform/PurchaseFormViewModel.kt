@@ -115,9 +115,15 @@ class PurchaseFormViewModel @Inject constructor(
                     loading = false,
                     currency = scan.currencyCode.ifBlank { settings.defaultCurrency },
                     categories = categories,
+                    title = scan.title,
                     merchant = scan.merchant,
                     amountText = scan.totalText,
                     purchaseDate = scannedDate ?: _state.value.purchaseDate,
+                    orderNumber = scan.orderNumber,
+                    items = scan.items.map { name ->
+                        nextItemKey += 1
+                        ItemRow(key = nextItemKey, name = name)
+                    },
                     ocrText = scan.ocrText,
                 )
             }

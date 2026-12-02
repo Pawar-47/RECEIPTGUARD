@@ -3,6 +3,8 @@ package com.receiptguard.ui.screens.addpurchase
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +29,7 @@ import com.receiptguard.ui.components.ScreenHeader
 import com.receiptguard.ui.icons.AppIcons
 import com.receiptguard.ui.theme.CardShape
 import com.receiptguard.ui.theme.Dimens
+import com.receiptguard.ui.theme.PillShape
 import com.receiptguard.ui.theme.extended
 
 @Composable
@@ -42,64 +45,17 @@ fun AddPurchaseScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
-        ScreenHeader(title = "Add purchase", onBack = onBack)
+        ScreenHeader(
+            title = "Add purchase",
+            subtitle = "Scan it, import it or type it in",
+            onBack = onBack,
+        )
 
         Column(
             modifier = Modifier.padding(horizontal = Dimens.pageMargin),
-            verticalArrangement = Arrangement.spacedBy(Dimens.section),
+            verticalArrangement = Arrangement.spacedBy(Dimens.gutterLg),
         ) {
-            Surface(
-                onClick = onScanReceipt,
-                shape = CardShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(Dimens.gutterXl),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.gutterLg),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconBubble(
-                            icon = AppIcons.camera,
-                            container = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f),
-                            content = MaterialTheme.colorScheme.onPrimaryContainer,
-                            size = 56.dp,
-                        )
-                        Surface(
-                            shape = CardShape,
-                            color = MaterialTheme.extended.successContainer,
-                            contentColor = MaterialTheme.extended.onSuccessContainer,
-                        ) {
-                            Text(
-                                text = "Recommended",
-                                style = MaterialTheme.typography.labelMedium,
-                                modifier = Modifier.padding(horizontal = Dimens.gutterMd, vertical = Dimens.gutterXs),
-                            )
-                        }
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
-                        Text("Scan receipt with camera", style = MaterialTheme.typography.headlineSmall)
-                        Text(
-                            text = "Detects edges, reads thermal print, and extracts store, date and total on your phone.",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Open receipt scanner", style = MaterialTheme.typography.labelLarge)
-                        Icon(AppIcons.chevronRight, contentDescription = null, modifier = Modifier.size(20.dp))
-                    }
-                }
-            }
+            ScanReceiptCard(onClick = onScanReceipt)
 
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
                 Text(
@@ -111,8 +67,8 @@ fun AddPurchaseScreen(
                 InsetGroup {
                     OptionRow(
                         icon = AppIcons.gallery,
-                        container = MaterialTheme.colorScheme.primary,
-                        content = MaterialTheme.colorScheme.onPrimary,
+                        container = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        content = MaterialTheme.colorScheme.primary,
                         title = "Import from gallery",
                         subtitle = "Select a screenshot or saved photo",
                         onClick = onImportGallery,
@@ -120,8 +76,8 @@ fun AddPurchaseScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                     OptionRow(
                         icon = AppIcons.pdf,
-                        container = MaterialTheme.colorScheme.tertiary,
-                        content = MaterialTheme.colorScheme.onTertiary,
+                        container = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f),
+                        content = MaterialTheme.colorScheme.tertiary,
                         title = "Import PDF receipt",
                         subtitle = "Email confirmations or digital invoices",
                         onClick = onImportPdf,
@@ -129,10 +85,10 @@ fun AddPurchaseScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                     OptionRow(
                         icon = AppIcons.edit,
-                        container = MaterialTheme.extended.success,
-                        content = MaterialTheme.extended.onSuccess,
+                        container = MaterialTheme.extended.success.copy(alpha = 0.12f),
+                        content = MaterialTheme.extended.success,
                         title = "Enter details manually",
-                        subtitle = "Type store, date, and warranty terms",
+                        subtitle = "Type the store, date and warranty terms",
                         onClick = onManualEntry,
                     )
                 }
@@ -141,23 +97,91 @@ fun AddPurchaseScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = Dimens.section),
+                    .padding(top = Dimens.gutterSm, bottom = Dimens.section),
                 horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
             ) {
                 Icon(
                     AppIcons.offline,
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.secondary,
                 )
                 Text(
-                    text = "All text extraction runs on your device. Receipts are never uploaded to an external server.",
+                    text = "Text is read on this phone. Receipts are never uploaded to a server.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
         Spacer(Modifier.height(Dimens.gutterXl))
+    }
+}
+
+/**
+ * The one action most purchases start with, on the same card as everything else rather
+ * than as a full-width banner: an icon, two lines of copy and a chevron.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ScanReceiptCard(onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = CardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(Dimens.gutterLg),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconBubble(
+                icon = AppIcons.camera,
+                container = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                content = MaterialTheme.colorScheme.primary,
+                size = 44.dp,
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
+                ) {
+                    Text("Scan a receipt", style = MaterialTheme.typography.titleMedium)
+                    RecommendedBadge()
+                }
+                Text(
+                    text = "Camera scan — store, product and total are read here.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                AppIcons.chevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecommendedBadge() {
+    Surface(
+        shape = PillShape,
+        color = MaterialTheme.extended.successContainer,
+        contentColor = MaterialTheme.extended.onSuccessContainer,
+    ) {
+        Text(
+            text = "Recommended",
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = Dimens.gutterSm, vertical = 2.dp),
+        )
     }
 }
 

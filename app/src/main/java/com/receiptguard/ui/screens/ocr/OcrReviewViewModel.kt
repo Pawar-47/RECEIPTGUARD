@@ -13,6 +13,8 @@ class OcrReviewViewModel @Inject constructor(
 
     val draft: StateFlow<ScanSession.Draft> = scanSession.draft
 
+    fun setTitle(value: String) = scanSession.update { it.copy(title = value) }
+
     fun setMerchant(value: String) = scanSession.update { it.copy(merchant = value) }
 
     fun setDate(value: String) = scanSession.update { it.copy(dateText = value) }
@@ -20,6 +22,8 @@ class OcrReviewViewModel @Inject constructor(
     fun setTotal(value: String) = scanSession.update { it.copy(totalText = value) }
 
     fun setCurrency(value: String) = scanSession.update { it.copy(currencyCode = value) }
+
+    fun setOrderNumber(value: String) = scanSession.update { it.copy(orderNumber = value) }
 
     fun discard() = scanSession.clear()
 }

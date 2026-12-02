@@ -16,10 +16,13 @@ class ScanSession @Inject constructor() {
     data class Draft(
         val files: List<StoredFile> = emptyList(),
         val ocrText: String = "",
+        val title: String = "",
         val merchant: String = "",
         val dateText: String = "",
         val totalText: String = "",
         val currencyCode: String = "USD",
+        val orderNumber: String = "",
+        val items: List<String> = emptyList(),
         val duplicateOfTitle: String? = null,
     )
 
@@ -30,10 +33,13 @@ class ScanSession @Inject constructor() {
         _draft.value = Draft(
             files = files,
             ocrText = ocrText,
+            title = parsed.product.orEmpty(),
             merchant = parsed.merchant.orEmpty(),
             dateText = parsed.date?.toString().orEmpty(),
             totalText = parsed.totalMinor?.let { minor -> formatMinor(minor) }.orEmpty(),
             currencyCode = parsed.currencyCode ?: "USD",
+            orderNumber = parsed.orderNumber.orEmpty(),
+            items = parsed.items,
         )
     }
 

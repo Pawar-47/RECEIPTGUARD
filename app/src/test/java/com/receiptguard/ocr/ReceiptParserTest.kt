@@ -151,4 +151,58 @@ class ReceiptParserTest {
         val suggestion = ReceiptParser.parse(text, "USD")
         assertEquals(listOf("Flat White", "Almond Croissant"), suggestion.items)
     }
+
+    @Test
+    fun `a product under an item heading is recognised`() {
+        val text = "AUDIO STORE\nItem\nHeadphones\nTOTAL 199.00"
+        val suggestion = ReceiptParser.parse(text, "USD")
+        assertEquals("Headphones", suggestion.product)
+        assertEquals(listOf("Headphones"), suggestion.items)
+    }
+
+    @Test
+    fun `a product label is read whatever the wording`() {
+        assertEquals(
+            "Headphones",
+            ReceiptParser.parse("SHOP\nProduct: Headphones\nTOTAL 199.00", "USD").product,
+        )
+        assertEquals(
+            "Headphones",
+            ReceiptParser.parse("SHOP\nDescription - Headphones\nTOTAL 199.00", "USD").product,
+        )
+        assertEquals(
+            "Headphones",
+            ReceiptParser.parse("SHOP\nGoods: Headphones\nTOTAL 199.00", "USD").product,
+        )
+    }
+
+    @Test
+    fun `a table header is not read as a product`() {
+        val text = "SHOP\nItem Description Qty Price\nHeadphones 1 199.00\nTOTAL 199.00"
+        val suggestion = ReceiptParser.parse(text, "USD")
+        assertEquals("Headphones", suggestion.product)
+    }
+
+    @Test
+    fun `a product and a price on one line are separated`() {
+        val text = "SHOP\nItem Headphones 199.00\nTOTAL 199.00"
+        val suggestion = ReceiptParser.parse(text, "USD")
+        assertEquals("Headphones", suggestion.product)
+        assertEquals(listOf("Headphones"), suggestion.items)
+    }
+
+    @Test
+    fun `an order number is read from its label`() {
+        val suggestion = ReceiptParser.parse(
+            "SHOP\nInvoice No: INV-2024-0042\nTOTAL 10.00",
+            "USD",
+        )
+        assertEquals("INV-2024-0042", suggestion.orderNumber)
+    }
+
+    @Test
+    fun `a plain total is not read as an order number`() {
+        val suggestion = ReceiptParser.parse("SHOP\nTOTAL 42.00", "USD")
+        assertNull(suggestion.orderNumber)
+    }
 }

@@ -19,6 +19,8 @@ object ReceiptParser {
 
     data class Suggestion(
         val merchant: String? = null,
+        val product: String? = null,
+        val orderNumber: String? = null,
         val date: LocalDate? = null,
         val totalMinor: Long? = null,
         val currencyCode: String? = null,
@@ -142,6 +144,33 @@ object ReceiptParser {
     private val merchantLabel =
         Regex("""^\s*(?:merchant|store name|seller|vendor|shop)\s*[:\-]\s*(\S.*)$""", RegexOption.IGNORE_CASE)
 
+    /**
+     * Headings that introduce a product. A receipt says "Item", "Product", "Description",
+     * "Goods" or "Article": the heading is the label, never the product itself.
+     */
+    private val productHeadings = setOf(
+        "item", "items", "product", "products", "description", "goods", "article",
+        "articles", "particulars", "item name", "item description", "product name",
+        "product description", "product info", "item details", "product details",
+    )
+
+    /** A labelled product on one line: "Item: Headphones", "Product — USB-C cable". */
+    private val productLabel = Regex(
+        """^\s*(?:item|product|description|goods|article|particulars)(?:\s*(?:name|description|details|info))?\s*[:.\-–]\s*(\S.*)$""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** The columns of an itemised table, so a header row is not read as a product. */
+    private val tableColumnWords = wordRegexes(
+        listOf("qty", "quantity", "price", "amount", "rate", "unit", "total", "code", "sku", "discount", "tax", "uom"),
+    )
+
+    /** "Order no.", "Invoice #", "Receipt 0042": the reference a retailer prints. */
+    private val orderLabel = Regex(
+        """\b(?:order|invoice|receipt|bill|ref|reference|transaction)\s*(?:no\.?|number|#|id)?\s*[:#\-]?\s*([A-Za-z0-9][A-Za-z0-9\-/]{3,})\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
     private val itemSkipWords = wordRegexes(
         listOf(
             "receipt", "invoice", "tel", "phone", "fax", "thank", "welcome", "change", "cash",
@@ -157,12 +186,15 @@ object ReceiptParser {
         if (lines.isEmpty()) return Suggestion()
 
         val currency = guessCurrency(text, defaultCurrency)
+        val items = guessItems(lines)
         return Suggestion(
             merchant = guessMerchant(lines),
+            product = guessProduct(lines) ?: items.firstOrNull(),
+            orderNumber = guessOrderNumber(lines),
             date = guessDate(lines, currency),
             totalMinor = guessTotal(lines),
             currencyCode = currency,
-            items = guessItems(lines),
+            items = items,
         )
     }
 
@@ -418,26 +450,129 @@ object ReceiptParser {
         return true
     }
 
+    // --- products ----------------------------------------------------------------
+
+    /**
+     * The product name. A receipt labels it "Item", "Product", "Description", "Goods" or
+     * "Article", on one line with the name or as a heading above it; the label is read as
+     * meaning, never as one fixed field name.
+     */
+    private fun guessProduct(lines: List<String>): String? {
+        lines.firstNotNullOfOrNull { line -> labelledProduct(line) }?.let { return it }
+        lines.forEachIndexed { index, line ->
+            if (isProductHeading(line)) {
+                nextProductValue(lines, index)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun labelledProduct(line: String): String? {
+        val value = productLabel.find(line)?.groupValues?.get(1) ?: return null
+        val name = itemName(value)
+        return name.takeIf { it.length in 2..60 && it.count(Char::isLetter) >= 2 }
+    }
+
+    /** "Item", "Product", "Description", "Goods": a heading, never the product itself. */
+    private fun isProductHeading(line: String): Boolean {
+        if (line.length > 30) return false
+        if (amountsOn(line).isNotEmpty()) return false
+        return line.trim(':','.','-',' ').lowercase(Locale.ROOT) in productHeadings
+    }
+
+    /**
+     * The name under a heading: the first following line that describes something rather
+     * than being another heading, a table header, a price or a date.
+     */
+    private fun nextProductValue(lines: List<String>, headingIndex: Int): String? {
+        val limit = minOf(lines.size, headingIndex + 4)
+        for (index in headingIndex + 1 until limit) {
+            val line = lines[index]
+            if (isProductHeading(line)) continue
+            if (totalRank(line) > 0) return null
+            if (looksLikeTableHeader(line)) continue
+            if (dateMatchesOn(line).isNotEmpty()) return null
+
+            val name = itemName(line)
+            if (name.length !in 2..60) continue
+            if (name.count(Char::isLetter) < 2) continue
+            return name
+        }
+        return null
+    }
+
+    private fun looksLikeTableHeader(line: String): Boolean {
+        val lower = line.lowercase(Locale.ROOT)
+        return tableColumnWords.count { it.containsMatchIn(lower) } >= 2
+    }
+
+    // --- order numbers -----------------------------------------------------------
+
+    /** "Order no.", "Invoice #", "Receipt 0042": the reference the retailer prints. */
+    private fun guessOrderNumber(lines: List<String>): String? {
+        lines.forEach { line ->
+            val match = orderLabel.find(line) ?: return@forEach
+            val reference = match.groupValues[1].trim('-', '/', ':')
+            if (reference.length !in 4..24) return@forEach
+            if (reference.none(Char::isDigit)) return@forEach
+            if (reference.count(Char::isLetter) > reference.length / 2 + 1) return@forEach
+            return reference
+        }
+        return null
+    }
+
     // --- items -------------------------------------------------------------------
 
     /**
-     * Lines that carry a description and a price. No "items" heading is needed: an item is
-     * recognised by its shape, so an itemised receipt and a short one both work.
+     * Lines that name a product: a labelled value ("Item: Headphones"), a name under a
+     * heading ("Item" and then "Headphones"), a heading and a name on one line, or any
+     * other line that carries a description and a price. No "items" heading is required.
      */
     private fun guessItems(lines: List<String>): List<String> {
         val seen = mutableSetOf<String>()
         val items = mutableListOf<String>()
-        lines.forEach { line ->
-            if (items.size >= 20) return@forEach
-            if (totalRank(line) > 0) return@forEach
-            if (!looksLikeItemLine(line)) return@forEach
 
-            val name = itemName(line)
-            if (name.length !in 2..60) return@forEach
-            if (name.count(Char::isLetter) < 2) return@forEach
-            if (seen.add(name.lowercase(Locale.ROOT))) items += name
+        lines.forEachIndexed { index, line ->
+            if (items.size >= 20) return@forEachIndexed
+
+            labelledProduct(line)?.let { name ->
+                if (addItem(items, seen, name)) return@forEachIndexed
+            }
+
+            if (isProductHeading(line)) {
+                nextProductValue(lines, index)?.let { addItem(items, seen, it) }
+                return@forEachIndexed
+            }
+
+            // "Item Headphones 199.00": the heading and the name share a line.
+            if (isProductHeading(line.substringBefore(' '))) {
+                if (!looksLikeTableHeader(line)) {
+                    stripHeading(line)?.let { name -> addItem(items, seen, name) }
+                }
+                return@forEachIndexed
+            }
+
+            if (totalRank(line) > 0) return@forEachIndexed
+            if (!looksLikeItemLine(line)) return@forEachIndexed
+            addItem(items, seen, itemName(line))
         }
         return items
+    }
+
+    private fun addItem(items: MutableList<String>, seen: MutableSet<String>, name: String): Boolean {
+        if (name.length !in 2..60) return false
+        if (name.count(Char::isLetter) < 2) return false
+        if (!seen.add(name.lowercase(Locale.ROOT))) return false
+        items += name
+        return true
+    }
+
+    /** "Item Headphones 199.00" → "Headphones"; a line that is only a heading → null. */
+    private fun stripHeading(line: String): String? {
+        val first = line.substringBefore(' ')
+        val rest = line.removePrefix(first).trim()
+        if (rest.count(Char::isLetter) < 2) return null
+        return itemName(rest).takeIf { it.length in 2..60 && it.count(Char::isLetter) >= 2 }
     }
 
     private fun looksLikeItemLine(line: String): Boolean {
