@@ -1,12 +1,15 @@
 package com.receiptguard.data.db.entity
 
-import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
+import com.receiptguard.core.serialization.InstantIsoSerializer
+import com.receiptguard.core.serialization.LocalDateIsoSerializer
+import com.receiptguard.core.serialization.NullableInstantIsoSerializer
+import com.receiptguard.core.serialization.NullableLocalDateIsoSerializer
 import com.receiptguard.domain.model.ActivityType
 import com.receiptguard.domain.model.ClaimStatus
 import com.receiptguard.domain.model.ClaimType
@@ -17,6 +20,7 @@ import com.receiptguard.domain.model.RepairStatus
 import com.receiptguard.domain.model.WarrantyType
 import java.time.Instant
 import java.time.LocalDate
+import kotlinx.serialization.Serializable
 
 /**
  * A date that matters for a purchase. Warranty coverage is a separate concept
@@ -34,15 +38,20 @@ import java.time.LocalDate
     ],
     indices = [Index(value = ["purchaseId"]), Index(value = ["dueDate"]), Index(value = ["status"])],
 )
+@Serializable
 data class DeadlineEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val purchaseId: Long,
     val type: DeadlineType,
     val status: DeadlineStatus = DeadlineStatus.ACTIVE,
+    @Serializable(with = NullableLocalDateIsoSerializer::class)
     val startDate: LocalDate? = null,
+    @Serializable(with = LocalDateIsoSerializer::class)
     val dueDate: LocalDate,
     val notes: String = "",
+    @Serializable(with = InstantIsoSerializer::class)
     val createdAt: Instant,
+    @Serializable(with = InstantIsoSerializer::class)
     val updatedAt: Instant,
 )
 
@@ -59,14 +68,18 @@ data class DeadlineEntity(
     ],
     indices = [Index(value = ["deadlineId"]), Index(value = ["triggerAt"]), Index(value = ["state"])],
 )
+@Serializable
 data class ReminderEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val deadlineId: Long,
+    @Serializable(with = InstantIsoSerializer::class)
     val triggerAt: Instant,
     /** Days before the due date, or null for a custom one-off reminder. */
     val offsetDays: Int? = null,
     val state: ReminderState = ReminderState.SCHEDULED,
+    @Serializable(with = NullableInstantIsoSerializer::class)
     val firedAt: Instant? = null,
+    @Serializable(with = InstantIsoSerializer::class)
     val createdAt: Instant,
 )
 
@@ -86,12 +99,15 @@ data class ReminderEntity(
     ],
     indices = [Index(value = ["purchaseId"]), Index(value = ["endDate"])],
 )
+@Serializable
 data class WarrantyEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val purchaseId: Long,
     val type: WarrantyType = WarrantyType.MANUFACTURER,
     val provider: String = "",
+    @Serializable(with = LocalDateIsoSerializer::class)
     val startDate: LocalDate,
+    @Serializable(with = NullableLocalDateIsoSerializer::class)
     val endDate: LocalDate? = null,
     val partsCovered: Boolean = true,
     val labourCovered: Boolean = true,
@@ -100,7 +116,9 @@ data class WarrantyEntity(
     /** Optional attachment that holds the warranty document. */
     val documentAttachmentId: Long? = null,
     val notes: String = "",
+    @Serializable(with = InstantIsoSerializer::class)
     val createdAt: Instant,
+    @Serializable(with = InstantIsoSerializer::class)
     val updatedAt: Instant,
 )
 
@@ -116,6 +134,7 @@ data class WarrantyEntity(
     ],
     indices = [Index(value = ["purchaseId"]), Index(value = ["status"]), Index(value = ["openedDate"])],
 )
+@Serializable
 data class ClaimEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val purchaseId: Long,
@@ -126,13 +145,17 @@ data class ClaimEntity(
     val contactName: String = "",
     val contactPhone: String = "",
     val contactEmail: String = "",
+    @Serializable(with = LocalDateIsoSerializer::class)
     val openedDate: LocalDate,
+    @Serializable(with = NullableLocalDateIsoSerializer::class)
     val closedDate: LocalDate? = null,
     val resolution: String = "",
     val refundAmountMinor: Long? = null,
     val currencyCode: String = "USD",
     val notes: String = "",
+    @Serializable(with = InstantIsoSerializer::class)
     val createdAt: Instant,
+    @Serializable(with = InstantIsoSerializer::class)
     val updatedAt: Instant,
 )
 
@@ -154,10 +177,12 @@ data class ClaimEntity(
     ],
     indices = [Index(value = ["purchaseId"]), Index(value = ["claimId"]), Index(value = ["serviceDate"])],
 )
+@Serializable
 data class RepairRecordEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val purchaseId: Long,
     val claimId: Long? = null,
+    @Serializable(with = LocalDateIsoSerializer::class)
     val serviceDate: LocalDate,
     val description: String,
     val provider: String = "",
@@ -165,6 +190,7 @@ data class RepairRecordEntity(
     val currencyCode: String = "USD",
     val status: RepairStatus = RepairStatus.COMPLETED,
     val notes: String = "",
+    @Serializable(with = InstantIsoSerializer::class)
     val createdAt: Instant,
 )
 
@@ -181,6 +207,7 @@ data class RepairRecordEntity(
     ],
     indices = [Index(value = ["purchaseId"]), Index(value = ["claimId"]), Index(value = ["occurredAt"])],
 )
+@Serializable
 data class ActivityEventEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val purchaseId: Long,
@@ -188,6 +215,7 @@ data class ActivityEventEntity(
     val type: ActivityType,
     val title: String,
     val detail: String = "",
+    @Serializable(with = InstantIsoSerializer::class)
     val occurredAt: Instant,
 )
 

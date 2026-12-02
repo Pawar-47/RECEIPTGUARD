@@ -1,6 +1,5 @@
 package com.receiptguard.data.db.entity
 
-import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -8,13 +7,17 @@ import androidx.room.Fts4
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
+import com.receiptguard.core.serialization.InstantIsoSerializer
+import com.receiptguard.core.serialization.LocalDateIsoSerializer
 import java.time.Instant
 import java.time.LocalDate
+import kotlinx.serialization.Serializable
 
 @Entity(
     tableName = "merchants",
     indices = [Index(value = ["name"], unique = true)],
 )
+@Serializable
 data class MerchantEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
@@ -28,6 +31,7 @@ data class MerchantEntity(
     tableName = "categories",
     indices = [Index(value = ["name"], unique = true)],
 )
+@Serializable
 data class CategoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
@@ -64,11 +68,13 @@ data class CategoryEntity(
         Index(value = ["isArchived"]),
     ],
 )
+@Serializable
 data class PurchaseEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
     val merchantId: Long? = null,
     val merchantName: String = "",
+    @Serializable(with = LocalDateIsoSerializer::class)
     val purchaseDate: LocalDate,
     val totalAmountMinor: Long = 0,
     val currencyCode: String = "USD",
@@ -81,7 +87,9 @@ data class PurchaseEntity(
     /** Denormalised item names so full-text search reaches line items. */
     val itemsText: String = "",
     val isArchived: Boolean = false,
+    @Serializable(with = InstantIsoSerializer::class)
     val createdAt: Instant,
+    @Serializable(with = InstantIsoSerializer::class)
     val updatedAt: Instant,
 )
 
@@ -97,6 +105,7 @@ data class PurchaseEntity(
     ],
     indices = [Index(value = ["purchaseId"])],
 )
+@Serializable
 data class PurchaseItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val purchaseId: Long,
@@ -121,6 +130,7 @@ data class PurchaseItemEntity(
     ],
     indices = [Index(value = ["purchaseId"]), Index(value = ["sha256"])],
 )
+@Serializable
 data class ReceiptDocumentEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val purchaseId: Long,
@@ -131,6 +141,7 @@ data class ReceiptDocumentEntity(
     val byteSize: Long = 0,
     val sha256: String = "",
     val isOriginal: Boolean = true,
+    @Serializable(with = InstantIsoSerializer::class)
     val createdAt: Instant,
 )
 
@@ -147,15 +158,18 @@ data class ReceiptDocumentEntity(
     ],
     indices = [Index(value = ["purchaseId"]), Index(value = ["claimId"])],
 )
+@Serializable
 data class AttachmentEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val purchaseId: Long,
     val claimId: Long? = null,
-    val kind: com.receiptguard.domain.model.AttachmentKind = com.receiptguard.domain.model.AttachmentKind.OTHER,
+    val kind: com.receiptguard.domain.model.AttachmentKind =
+        com.receiptguard.domain.model.AttachmentKind.OTHER,
     val displayName: String,
     val storagePath: String,
     val mimeType: String = "application/octet-stream",
     val byteSize: Long = 0,
+    @Serializable(with = InstantIsoSerializer::class)
     val createdAt: Instant,
 )
 
