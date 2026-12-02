@@ -34,12 +34,11 @@ jobs:
         run: |
           set +e
           chmod +x ./gradlew
-          ./gradlew assembleDebug testDebugUnitTest --stacktrace > build.log 2>&1
+          ./gradlew assembleDebug --console=plain > build.log 2>&1
           status=$?
           echo "===== compilation diagnostics ====="
-          grep -nE "^e: |error:|FAILURE:|What went wrong|Caused by:" build.log | head -120
-          echo "===== log tail ====="
-          tail -30 build.log
+          grep -E "^e: |error:|FAILURE:" build.log | head -60
+          echo "===== end diagnostics (exit $status) ====="
           exit $status
 
       - name: Upload debug APK

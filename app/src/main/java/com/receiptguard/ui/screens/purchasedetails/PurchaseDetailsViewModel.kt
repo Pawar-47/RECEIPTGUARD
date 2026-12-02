@@ -1,0 +1,121 @@
+package com.receiptguard.ui.screens.purchasedetails
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.receiptguard.data.db.entity.ActivityEventEntity
+import com.receiptguard.data.db.entity.AttachmentEntity
+import com.receiptguard.data.db.entity.ClaimEntity
+import com.receiptguard.data.db.entity.DeadlineEntity
+import com.receiptguard.data.db.entity.PurchaseEntity
+import com.receiptguard.data.db.entity.ReceiptDocumentEntity
+import com.receiptguard.data.db.entity.WarrantyEntity
+import com.receiptguard.data.repository.DeadlineRepository
+import com.receiptguard.data.repository.ProtectionRepository
+import com.receiptguard.data.repository.PurchaseRepository
+import com.receiptguard.ui.navigation.Routes
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+@HiltViewModel
+class PurchaseDetailsViewModel @Inject constructor(
+    private val purchaseRepository: PurchaseRepository,
+    private val deadlineRepository: DeadlineRepository,
+    private val protectionRepository: ProtectionRepository,
+    savedStateHandle: SavedStateHandle,
+    private val clock: Clock,
+) : ViewModel() {
+
+    val purchaseId: Long = savedStateHandle.get<Long>(Routes.ARG_PURCHASE_ID) ?: 0L
+
+    data class DeadlineRow(val deadline: DeadlineEntity, val days: Long)
+
+    data class UiState(
+        val loading: Boolean = true,
+        val purchase: PurchaseEntity? = null,
+        val deadlines: List<DeadlineRow> = emptyList(),
+        val warranties: List<WarrantyEntity> = emptyList(),
+        val claims: List<ClaimEntity> = emptyList(),
+        val repairsSpendMinor: Long = 0,
+        val documents: List<ReceiptDocumentEntity> = emptyList(),
+        val attachments: List<AttachmentEntity> = emptyList(),
+        val activity: List<ActivityEventEntity> = emptyList(),
+        val deleted: Boolean = false,
+    )
+
+    private val timeline = combine(
+        protectionRepository.observeActivity(purchaseId),
+        protectionRepository.observeClaimsForPurchase(purchaseId),
+        protectionRepository.observeRepairSpend(purchaseId),
+    ) { activity, claims, repairSpend -> Triple(activity, claims, repairSpend) }
+
+    private val protection = combine(
+        deadlineRepository.observeForPurchase(purchaseId),
+        protectionRepository.observeWarranties(purchaseId),
+        purchaseRepository.observeDocuments(purchaseId),
+        purchaseRepository.observeAttachments(purchaseId),
+    ) { deadlines, warranties, documents, attachments ->
+        ProtectionLists(deadlines, warranties, documents, attachments)
+    }
+
+    private data class ProtectionLists(
+        val deadlines: List<DeadlineEntity>,
+        val warranties: List<WarrantyEntity>,
+        val documents: List<ReceiptDocumentEntity>,
+        val attachments: List<AttachmentEntity>,
+    )
+
+    val state: StateFlow<UiState> = combine(
+        purchaseRepository.observePurchase(purchaseId),
+        protection,
+        timeline,
+    ) { purchase, lists, (activity, claims, repairSpend) ->
+        val today = LocalDate.now(clock)
+        UiState(
+            loading = false,
+            purchase = purchase,
+            deadlines = lists.deadlines
+                .filter { it.status == com.receiptguard.domain.model.DeadlineStatus.ACTIVE }
+                .sortedBy { it.dueDate }
+                .map { DeadlineRow(it, ChronoUnit.DAYS.between(today, it.dueDate)) },
+            warranties = lists.warranties,
+            claims = claims,
+            repairsSpendMinor = repairSpend,
+            documents = lists.documents,
+            attachments = lists.attachments,
+            activity = activity,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = UiState(),
+    )
+
+    fun markDeadlineHandled(deadlineId: Long) {
+        viewModelScope.launch { deadlineRepository.markHandled(deadlineId) }
+    }
+
+    fun archive(archived: Boolean) {
+        viewModelScope.launch { purchaseRepository.setArchived(purchaseId, archived) }
+    }
+
+    fun addNote(note: String) {
+        if (note.isBlank()) return
+        viewModelScope.launch { protectionRepository.addNote(purchaseId, note) }
+    }
+
+    fun delete(onDeleted: () -> Unit) {
+        viewModelScope.launch {
+            purchaseRepository.delete(purchaseId)
+            onDeleted()
+        }
+    }
+}

@@ -1,0 +1,491 @@
+package com.receiptguard.ui.screens.purchasedetails
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.receiptguard.core.util.Dates
+import com.receiptguard.core.util.Money
+import com.receiptguard.data.db.entity.ActivityEventEntity
+import com.receiptguard.domain.model.ClaimStatus
+import com.receiptguard.ui.components.Avatar
+import com.receiptguard.ui.components.ElevatedCard
+import com.receiptguard.ui.components.EmptyState
+import com.receiptguard.ui.components.IconBubble
+import com.receiptguard.ui.components.InsetGroup
+import com.receiptguard.ui.components.PillTone
+import com.receiptguard.ui.components.ScreenHeader
+import com.receiptguard.ui.components.SecondaryButton
+import com.receiptguard.ui.components.StatusPill
+import com.receiptguard.ui.components.initialsOf
+import com.receiptguard.ui.icons.AppIcons
+import com.receiptguard.ui.theme.CardShape
+import com.receiptguard.ui.theme.Dimens
+import com.receiptguard.ui.theme.MonoFamily
+import com.receiptguard.ui.theme.extended
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+
+@Composable
+fun PurchaseDetailsScreen(
+    onBack: () -> Unit,
+    onEdit: (Long) -> Unit,
+    onOpenClaim: (Long) -> Unit,
+    onStartClaim: (Long) -> Unit,
+    onOpenWarranty: (Long) -> Unit,
+    onAddReceipt: () -> Unit,
+    viewModel: PurchaseDetailsViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var confirmDelete by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader(
+            title = state.purchase?.title?.takeIf { it.isNotBlank() } ?: "Purchase",
+            subtitle = state.purchase?.merchantName?.takeIf { it.isNotBlank() },
+            onBack = onBack,
+            actions = {
+                IconButton(onClick = { onEdit(viewModel.purchaseId) }) {
+                    Icon(AppIcons.edit, contentDescription = "Edit purchase")
+                }
+                IconButton(onClick = { confirmDelete = true }) {
+                    Icon(AppIcons.delete, contentDescription = "Delete purchase")
+                }
+            },
+        )
+
+        if (state.purchase == null && !state.loading) {
+            EmptyState(
+                icon = AppIcons.purchases,
+                title = "Purchase not found",
+                message = "It may have been deleted from this device.",
+            )
+            return@Column
+        }
+
+        val purchase = state.purchase ?: return@Column
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Dimens.pageMargin),
+            verticalArrangement = Arrangement.spacedBy(Dimens.gutterLg),
+        ) {
+            ElevatedCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.gutterLg)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Avatar(initials = initialsOf(purchase.title), seed = purchase.title)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = Money.format(purchase.totalAmountMinor, purchase.currencyCode),
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontFamily = MonoFamily,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                        )
+                        Text(
+                            text = listOf(purchase.merchantName, Dates.format(purchase.purchaseDate))
+                                .filter { it.isNotBlank() }
+                                .joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (purchase.isArchived) {
+                        StatusPill(text = "Archived", tone = PillTone.Neutral)
+                    }
+                }
+                if (purchase.serialNumber.isNotBlank() || purchase.orderNumber.isNotBlank()) {
+                    Spacer(Modifier.height(Dimens.gutterMd))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    Spacer(Modifier.height(Dimens.gutterMd))
+                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                        if (purchase.serialNumber.isNotBlank()) {
+                            DetailRow("Serial number", purchase.serialNumber, mono = true)
+                        }
+                        if (purchase.orderNumber.isNotBlank()) {
+                            DetailRow("Order number", purchase.orderNumber, mono = true)
+                        }
+                    }
+                }
+                if (purchase.notes.isNotBlank()) {
+                    Spacer(Modifier.height(Dimens.gutterMd))
+                    Text(
+                        text = purchase.notes,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                SecondaryButton(
+                    label = "Add receipt",
+                    onClick = onAddReceipt,
+                    icon = AppIcons.camera,
+                    modifier = Modifier.weight(1f),
+                )
+                SecondaryButton(
+                    label = "Start a claim",
+                    onClick = { onStartClaim(viewModel.purchaseId) },
+                    icon = AppIcons.claims,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            if (state.deadlines.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                    Text("Deadlines", style = MaterialTheme.typography.titleMedium)
+                    InsetGroup {
+                        state.deadlines.forEachIndexed { index, row ->
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                                    modifier = Modifier.padding(start = Dimens.gutterLg),
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(Dimens.gutterLg),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(row.deadline.type.label, style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        Dates.format(row.deadline.dueDate),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                StatusPill(
+                                    text = Dates.countdown(row.deadline.dueDate),
+                                    tone = when {
+                                        row.days < 0 -> PillTone.Urgent
+                                        row.days <= 7 -> PillTone.Warning
+                                        else -> PillTone.Neutral
+                                    },
+                                )
+                                IconButton(onClick = { viewModel.markDeadlineHandled(row.deadline.id) }) {
+                                    Icon(
+                                        AppIcons.check,
+                                        contentDescription = "Mark handled",
+                                        tint = MaterialTheme.extended.success,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (state.warranties.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                    Text("Warranty coverage", style = MaterialTheme.typography.titleMedium)
+                    InsetGroup {
+                        state.warranties.forEachIndexed { index, warranty ->
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                                    modifier = Modifier.padding(start = Dimens.gutterLg),
+                                )
+                            }
+                            Surface(
+                                onClick = { onOpenWarranty(warranty.id) },
+                                color = androidx.compose.ui.graphics.Color.Transparent,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(Dimens.gutterLg),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        IconBubble(
+                                            icon = AppIcons.verified,
+                                            container = MaterialTheme.extended.successContainer,
+                                            content = MaterialTheme.extended.onSuccessContainer,
+                                        )
+                                        Column {
+                                            Text(warranty.type.label, style = MaterialTheme.typography.titleSmall)
+                                            Text(
+                                                warranty.endDate?.let { "Until ${Dates.format(it)}" } ?: "No end date",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                    Icon(
+                                        AppIcons.chevronRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.outline,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (state.claims.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                    Text("Claims", style = MaterialTheme.typography.titleMedium)
+                    InsetGroup {
+                        state.claims.forEachIndexed { index, claim ->
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                                    modifier = Modifier.padding(start = Dimens.gutterLg),
+                                )
+                            }
+                            Surface(
+                                onClick = { onOpenClaim(claim.id) },
+                                color = androidx.compose.ui.graphics.Color.Transparent,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(Dimens.gutterLg),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(claim.type.label, style = MaterialTheme.typography.titleSmall)
+                                        Text(
+                                            if (claim.referenceNumber.isBlank()) {
+                                                Dates.format(claim.openedDate)
+                                            } else {
+                                                "Ref ${claim.referenceNumber}"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    StatusPill(
+                                        text = claim.status.label,
+                                        tone = if (claim.status == ClaimStatus.RESOLVED) {
+                                            PillTone.Success
+                                        } else {
+                                            PillTone.Warning
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Documents", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "${state.documents.size} receipt · ${state.attachments.size} files",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (state.documents.isEmpty() && state.attachments.isEmpty()) {
+                    ElevatedCard {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconBubble(
+                                icon = AppIcons.document,
+                                container = MaterialTheme.colorScheme.surfaceContainer,
+                                content = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Column {
+                                Text("No receipt attached", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "Scan the receipt so the original is always here.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    ElevatedCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                            state.documents.forEach { document ->
+                                Text(
+                                    "Receipt page ${document.pageIndex + 1} · ${document.mimeType}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                            state.attachments.forEach { attachment ->
+                                Text(attachment.displayName, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (state.activity.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                    Text("Timeline", style = MaterialTheme.typography.titleMedium)
+                    LongTimeline(events = state.activity)
+                }
+            }
+
+            Spacer(Modifier.height(Dimens.section))
+        }
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete this purchase?") },
+            text = {
+                Text("Its receipts, deadlines, warranties and claims are removed from this device. This cannot be undone.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDelete = false
+                        viewModel.delete(onBack)
+                    },
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("Keep it") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun DetailRow(label: String, value: String, mono: Boolean = false) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = if (mono) {
+                MaterialTheme.typography.bodySmall.copy(fontFamily = MonoFamily, fontSize = 13.sp)
+            } else {
+                MaterialTheme.typography.bodySmall
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun LongTimeline(events: List<ActivityEventEntity>) {
+    Surface(
+        shape = CardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shadowElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(Dimens.gutterLg)) {
+            events.forEachIndexed { index, event ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .padding(top = 4.dp),
+                        ) {
+                            Surface(
+                                shape = CardShape,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(9.dp),
+                            ) {}
+                        }
+                        if (index != events.lastIndex) {
+                            Box(
+                                modifier = Modifier
+                                    .width(1.5.dp)
+                                    .height(34.dp),
+                            ) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                    modifier = Modifier
+                                        .width(1.5.dp)
+                                        .height(34.dp),
+                                ) {}
+                            }
+                        }
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(bottom = if (index == events.lastIndex) 0.dp else Dimens.gutterMd),
+                    ) {
+                        Text(event.title, style = MaterialTheme.typography.titleSmall)
+                        if (event.detail.isNotBlank()) {
+                            Text(
+                                event.detail,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            Dates.format(Dates.toLocalDate(event.occurredAt)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

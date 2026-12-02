@@ -1,6 +1,6 @@
 package com.receiptguard.domain.reminder
 
-import com.receiptguard.domain.model.DeadlineEntity
+import com.receiptguard.data.db.entity.DeadlineEntity
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
