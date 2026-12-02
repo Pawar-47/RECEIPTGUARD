@@ -76,8 +76,32 @@ jobs:
             } > keystore.properties
             echo "Signing with the configured key."
           else
-            echo "::warning::No release key is configured, so Android's standard debug key signs these artifacts: they install on a device, but Play needs the real key."
+            echo "No release key is configured, so a throwaway development key signs these artifacts: they install on a device, but Play needs the real key."
           fi
+
+      # A throwaway key is generated here when the repository secrets are absent, so
+      # the release APK is always signed and installs on a device. It is not the key
+      # Play takes: configure RECEIPTGUARD_KEYSTORE_BASE64 before publishing there.
+      - name: Create a throwaway signing key
+        if: steps.version.outputs.publish == 'yes'
+        run: |
+          if [ -f keystore.properties ]; then
+            exit 0
+          fi
+          keytool -genkeypair \
+            -keystore /tmp/receiptguard-dev.jks \
+            -storetype JKS \
+            -alias receiptguard-dev \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass receiptguard-dev \
+            -keypass receiptguard-dev \
+            -dname "CN=ReceiptGuard Development, O=ReceiptGuard, C=US"
+          {
+            echo "storeFile=/tmp/receiptguard-dev.jks"
+            echo "storePassword=receiptguard-dev"
+            echo "keyAlias=receiptguard-dev"
+            echo "keyPassword=receiptguard-dev"
+          } > keystore.properties
 
       - name: Build the release
         env:
