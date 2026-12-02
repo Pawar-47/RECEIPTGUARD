@@ -68,6 +68,7 @@ fun PurchaseDetailsScreen(
     viewModel: PurchaseDetailsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val filesDir = androidx.compose.ui.platform.LocalContext.current.filesDir
     var confirmDelete by remember { mutableStateOf(false) }
     var showWarrantyDialog by remember { mutableStateOf(false) }
     val reportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -380,12 +381,30 @@ fun PurchaseDetailsScreen(
                     }
                 } else {
                     ElevatedCard {
-                        Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd)) {
                             state.documents.forEach { document ->
-                                Text(
-                                    "Receipt page ${document.pageIndex + 1} · ${document.mimeType}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    coil.compose.AsyncImage(
+                                        model = java.io.File(filesDir, document.storagePath),
+                                        contentDescription = "Receipt page ${document.pageIndex + 1}",
+                                        modifier = Modifier.size(64.dp),
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                    )
+                                    Column {
+                                        Text(
+                                            "Receipt page ${document.pageIndex + 1}",
+                                            style = MaterialTheme.typography.titleSmall,
+                                        )
+                                        Text(
+                                            "${document.mimeType} · ${document.byteSize / 1024} KB",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
                             }
                             state.attachments.forEach { attachment ->
                                 Text(attachment.displayName, style = MaterialTheme.typography.bodySmall)
