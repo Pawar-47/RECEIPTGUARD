@@ -32,7 +32,7 @@ in `stitch_receiptguard_mobile_app_design/`.
 | Unit tests (reminder policy, money parsing, receipt parsing) | Complete |
 | CSV export of every purchase | Complete |
 | Claim-ready PDF report per purchase | Complete |
-| Document viewer | **Not yet built** — receipt pages are recorded and listed, not rendered full screen |
+| Document viewer | Receipt pages render as thumbnails on the purchase; **full-screen viewing not built** |
 
 ## Tech stack
 
