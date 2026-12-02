@@ -1,16 +1,20 @@
 package com.receiptguard.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -19,17 +23,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.receiptguard.core.util.Dates
 import com.receiptguard.ui.icons.AppIcons
+import com.receiptguard.ui.theme.Dimens
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
 /**
- * A read-only text field that opens a date picker. Dates round-trip through UTC midnight so
- * the picked day never shifts because of a timezone.
+ * A read-only date in the inset style of the other fields: a label above one line, a quiet
+ * calendar glyph at its end and a small clear action when a date can be removed. Dates
+ * round-trip through UTC midnight so the picked day never shifts with a timezone.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,27 +52,70 @@ fun DateField(
 ) {
     var showPicker by remember { mutableStateOf(false) }
 
-    OutlinedTextField(
-        value = date?.let { Dates.format(it) } ?: "",
-        onValueChange = {},
-        modifier = modifier.fillMaxWidth(),
-        readOnly = true,
-        label = { Text(label) },
-        placeholder = { Text(placeholder) },
-        trailingIcon = {
-            if (clearable && date != null) {
-                IconButton(onClick = { onDateChange(null) }) {
-                    Icon(AppIcons.close, contentDescription = "Clear $label", modifier = Modifier.size(18.dp))
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Surface(
+            onClick = { showPicker = true },
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 40.dp)
+                    .padding(start = Dimens.gutterMd, end = Dimens.gutterXs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
+            ) {
+                Text(
+                    text = date?.let { Dates.format(it) } ?: placeholder,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (date == null) {
+                        MaterialTheme.colorScheme.outline
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (clearable && date != null) {
+                    Surface(
+                        onClick = { onDateChange(null) },
+                        shape = CircleShape,
+                        color = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                AppIcons.close,
+                                contentDescription = "Clear $label",
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
                 }
-            } else {
-                IconButton(onClick = { showPicker = true }) {
-                    Icon(AppIcons.calendar, contentDescription = "Pick $label", modifier = Modifier.size(18.dp))
-                }
+                Icon(
+                    AppIcons.calendar,
+                    contentDescription = "Pick $label",
+                    modifier = Modifier.size(17.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
             }
-        },
-        singleLine = true,
-        shape = MaterialTheme.shapes.medium,
-    )
+        }
+    }
 
     if (showPicker) {
         val initial = date?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()

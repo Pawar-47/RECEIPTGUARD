@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -52,6 +53,12 @@ class MainActivity : ComponentActivity() {
             val viewModel: MainViewModel = hiltViewModel()
             val state by viewModel.state.collectAsStateWithLifecycle()
             val unlocked by appLockSession.unlocked.collectAsStateWithLifecycle()
+
+            // With the lock off nothing ever waits for an unlock, so a save is never parked:
+            // the session follows the setting instead of assuming the vault is locked.
+            LaunchedEffect(state.ready, state.settings.appLockEnabled) {
+                if (state.ready) appLockSession.setEnabled(state.settings.appLockEnabled)
+            }
 
             val systemDark = isSystemInDarkTheme()
             val dark = when (state.settings.themeMode) {

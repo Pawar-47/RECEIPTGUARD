@@ -109,6 +109,14 @@ com.receiptguard
 - **The purchase summary is a dashboard.** The protected value opens the vault, "Purchases" opens
   the purchases, "Return windows" and "Warranties" open the deadlines on that filter, and
   "Open claims" opens claims: each tile is a tap target of its own.
+- **The review names every product.** "Products name" lists all of them, with a quantity
+  where the receipt printed one, instead of showing only the first product.
+- **The store is the name near the top.** The largest, capitalised line that is not an
+  address, a date, a reference or a slogan is the store; its position, capitalisation,
+  length and wording are weighed together, never a fixed line.
+- **A form is one inset list.** Every field is a quiet label above a 40dp line of body text on
+  a soft field, dates carry a small calendar glyph, and the amount's currency is a labelled
+  field of the same height.
 - **Search is one quiet field.** It is smaller than the heading above it, its placeholder is grey,
   and it sits in a 40dp inset field rather than a tall outlined box.
 - **Return and warranty are counted apart.** Each deadline row carries its own deadline and

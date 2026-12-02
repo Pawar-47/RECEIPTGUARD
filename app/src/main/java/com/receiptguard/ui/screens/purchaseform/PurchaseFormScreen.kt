@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -37,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.receiptguard.ui.components.CURRENCY_CHOICES
 import com.receiptguard.ui.components.DateField
 import com.receiptguard.ui.components.ElevatedCard
+import com.receiptguard.ui.components.FormField
 import com.receiptguard.ui.components.IconBubble
 import com.receiptguard.ui.components.PillTone
 import com.receiptguard.ui.components.PrimaryButton
@@ -94,23 +97,19 @@ fun PurchaseFormScreen(
             ElevatedCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.gutterLg)) {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd)) {
                     Text("What you bought", style = MaterialTheme.typography.titleMedium)
-                    OutlinedTextField(
+                    FormField(
+                        label = "Products name",
                         value = state.title,
                         onValueChange = viewModel::setTitle,
-                        label = { Text("Product name") },
-                        placeholder = { Text("Sony WH-1000XM5") },
+                        placeholder = "Sony WH-1000XM5",
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
                     )
-                    OutlinedTextField(
+                    FormField(
+                        label = "Store",
                         value = state.merchant,
                         onValueChange = viewModel::setMerchant,
-                        label = { Text("Store") },
-                        placeholder = { Text("Best Buy") },
+                        placeholder = "Best Buy",
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
                     )
                     DateField(
                         label = "Purchase date",
@@ -118,19 +117,20 @@ fun PurchaseFormScreen(
                         onDateChange = { it?.let(viewModel::setPurchaseDate) },
                         clearable = false,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
-                        OutlinedTextField(
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        FormField(
+                            label = "Amount",
                             value = state.amountText,
                             onValueChange = viewModel::setAmount,
-                            label = { Text("Amount") },
-                            placeholder = { Text("349.99") },
+                            placeholder = "349.99",
+                            keyboardType = KeyboardType.Decimal,
                             modifier = Modifier.weight(1f),
-                            singleLine = true,
-                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                                keyboardType = KeyboardType.Decimal,
-                            ),
-                            shape = MaterialTheme.shapes.medium,
                         )
+                        // The currency is a labelled field of the same height, so "USD" is
+                        // centred on the amount's line instead of sitting below it.
                         CurrencyPicker(
                             currency = state.currency,
                             onCurrency = viewModel::setCurrency,
@@ -170,30 +170,24 @@ fun PurchaseFormScreen(
             ElevatedCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.gutterLg)) {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd)) {
                     Text("Item details", style = MaterialTheme.typography.titleMedium)
-                    OutlinedTextField(
+                    FormField(
+                        label = "Serial number",
                         value = state.serialNumber,
                         onValueChange = viewModel::setSerial,
-                        label = { Text("Serial number") },
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
                     )
-                    OutlinedTextField(
+                    FormField(
+                        label = "Order number",
                         value = state.orderNumber,
                         onValueChange = viewModel::setOrderNumber,
-                        label = { Text("Order number") },
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
                     )
-                    OutlinedTextField(
+                    FormField(
+                        label = "Notes",
                         value = state.notes,
                         onValueChange = viewModel::setNotes,
-                        label = { Text("Notes") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(110.dp),
-                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 4,
                     )
                 }
             }
@@ -215,26 +209,20 @@ fun PurchaseFormScreen(
                     state.items.forEach { item ->
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
-                            verticalAlignment = Alignment.CenterVertically,
+                            verticalAlignment = Alignment.Bottom,
                         ) {
-                            OutlinedTextField(
+                            FormField(
+                                label = "Item",
                                 value = item.name,
                                 onValueChange = { viewModel.updateItem(item.key, it, item.amountText) },
-                                label = { Text("Item") },
                                 modifier = Modifier.weight(1f),
-                                singleLine = true,
-                                shape = MaterialTheme.shapes.medium,
                             )
-                            OutlinedTextField(
+                            FormField(
+                                label = "Price",
                                 value = item.amountText,
                                 onValueChange = { viewModel.updateItem(item.key, item.name, it) },
-                                label = { Text("Price") },
-                                modifier = Modifier.width(110.dp),
-                                singleLine = true,
-                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                                    keyboardType = KeyboardType.Decimal,
-                                ),
-                                shape = MaterialTheme.shapes.medium,
+                                keyboardType = KeyboardType.Decimal,
+                                modifier = Modifier.width(104.dp),
                             )
                             IconButton(onClick = { viewModel.removeItem(item.key) }) {
                                 Icon(AppIcons.delete, contentDescription = "Remove item")
@@ -329,30 +317,51 @@ fun PurchaseFormScreen(
 @Composable
 private fun CurrencyPicker(currency: String, onCurrency: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    Box {
-        Surface(
-            onClick = { expanded = true },
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ) {
-            Row(
-                modifier = Modifier
-                    .padding(horizontal = Dimens.gutterLg, vertical = Dimens.gutterLg),
-                verticalAlignment = Alignment.CenterVertically,
+    Column(
+        modifier = Modifier.width(92.dp),
+        verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
+    ) {
+        Text(
+            text = "Currency",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+        Box {
+            Surface(
+                onClick = { expanded = true },
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(currency, style = MaterialTheme.typography.labelLarge)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 40.dp)
+                        .padding(horizontal = Dimens.gutterMd),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(currency, style = MaterialTheme.typography.bodyMedium)
+                    Icon(
+                        AppIcons.chevronRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.outline,
+                    )
+                }
             }
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            CURRENCY_CHOICES.forEach { code ->
-                DropdownMenuItem(
-                    text = { Text(code) },
-                    onClick = {
-                        onCurrency(code)
-                        expanded = false
-                    },
-                )
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                CURRENCY_CHOICES.forEach { code ->
+                    DropdownMenuItem(
+                        text = { Text(code) },
+                        onClick = {
+                            onCurrency(code)
+                            expanded = false
+                        },
+                    )
+                }
             }
         }
     }

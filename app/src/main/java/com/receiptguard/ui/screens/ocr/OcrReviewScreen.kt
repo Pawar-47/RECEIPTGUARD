@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -28,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.receiptguard.core.util.Dates
 import com.receiptguard.core.util.Money
 import com.receiptguard.ui.components.ElevatedCard
+import com.receiptguard.ui.components.FormField
 import com.receiptguard.ui.components.IconLabelRow
 import com.receiptguard.ui.components.PillTone
 import com.receiptguard.ui.components.PrimaryButton
@@ -48,6 +50,16 @@ fun OcrReviewScreen(
     viewModel: OcrReviewViewModel = hiltViewModel(),
 ) {
     val draft by viewModel.draft.collectAsStateWithLifecycle()
+
+    // Every product the receipt named, so the review shows the whole transaction at once.
+    val productsText = draft.items
+        .map { item ->
+            val quantity = item.quantity ?: 1
+            if (quantity > 1) "$quantity × ${item.name}" else item.name
+        }
+        .filter { it.isNotBlank() }
+        .joinToString(", ")
+        .ifBlank { draft.title }
 
     Column(
         modifier = Modifier
@@ -142,56 +154,50 @@ fun OcrReviewScreen(
             ElevatedCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.gutterLg)) {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd)) {
                     Text("Suggested details", style = MaterialTheme.typography.titleMedium)
-                    OutlinedTextField(
-                        value = draft.title,
-                        onValueChange = viewModel::setTitle,
-                        label = { Text("Product name") },
-                        placeholder = { Text("Sony WH-1000XM5") },
+                    // Every product the receipt named, not only the first one.
+                    FormField(
+                        label = "Products name",
+                        value = productsText,
+                        onValueChange = { },
+                        readOnly = true,
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
+                        maxLines = 3,
                     )
-                    OutlinedTextField(
+                    FormField(
+                        label = "Store",
                         value = draft.merchant,
                         onValueChange = viewModel::setMerchant,
-                        label = { Text("Store") },
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
                     )
-                    OutlinedTextField(
+                    FormField(
+                        label = "Date (YYYY-MM-DD)",
                         value = draft.dateText,
                         onValueChange = viewModel::setDate,
-                        label = { Text("Date (YYYY-MM-DD)") },
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
-                        OutlinedTextField(
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        FormField(
+                            label = "Total",
                             value = draft.totalText,
                             onValueChange = viewModel::setTotal,
-                            label = { Text("Total") },
+                            keyboardType = KeyboardType.Decimal,
                             modifier = Modifier.weight(1f),
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.medium,
                         )
-                        OutlinedTextField(
+                        FormField(
+                            label = "Currency",
                             value = draft.currencyCode,
                             onValueChange = viewModel::setCurrency,
-                            label = { Text("Currency") },
-                            modifier = Modifier.width(120.dp),
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.width(96.dp),
                         )
                     }
-                    OutlinedTextField(
+                    FormField(
+                        label = "Order number",
                         value = draft.orderNumber,
                         onValueChange = viewModel::setOrderNumber,
-                        label = { Text("Order number") },
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
                     )
                     if (draft.title.isBlank() && draft.merchant.isBlank() && draft.totalText.isBlank()) {
                         StatusPill(

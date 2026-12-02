@@ -224,6 +224,15 @@ object ReceiptParser {
     )
     private val merchantRejectSubstrings = listOf("@", "www", "http", "****", "....")
 
+    /**
+     * Lines that are a greeting or a request, never a shop: a receipt often prints them as
+     * large as the store name, so they are removed before the name is scored.
+     */
+    private val merchantSloganPhrases = listOf(
+        "thank you", "follow us", "visit us", "come again", "see you", "welcome to",
+        "tell us", "rate us", "receipt enclosed", "please keep",
+    )
+
     private val weakMerchantWords = wordRegexes(
         listOf(
             "total", "subtotal", "change", "card", "visa", "mastercard", "amex", "eftpos",
@@ -723,28 +732,39 @@ object ReceiptParser {
             .maxByOrNull { it.second }
         if (best != null && best.second >= 1) return best.first
 
-        return lines.firstOrNull { line -> line.any(Char::isLetter) && line.length in 3..44 }
+        // Nothing scored, so the first line that still reads as a name is the store.
+        return lines.firstOrNull { line ->
+            looksLikeMerchant(line) && !containsAnyWord(line.lowercase(), weakMerchantWords)
+        }?.let { name -> storeNumberRegex.replace(name, "").trim().ifBlank { name } }
     }
 
+    /**
+     * How much one line reads like the store. A receipt prints its name large and bold, which
+     * the OCR returns as capitals, and it sits near the top: both are weighed, together with
+     * the words a shop's name uses and the ones it never uses. The size the OCR reports is
+     * not available, so capitals and length stand in for it rather than a fixed line.
+     */
     private fun merchantScore(index: Int, line: String): Pair<String, Int>? {
         if (!looksLikeMerchant(line)) return null
         val name = storeNumberRegex.replace(line, "").trim().ifBlank { line }
-        val lower = name.lowercase(Locale.ROOT)
+        val lower = name.lowercase()
         val letters = name.count(Char::isLetter)
 
         var score = when (index) {
-            0 -> 6
-            1 -> 3
-            2 -> 2
-            3 -> 1
-            else -> 0
+            0 -> 8
+            1 -> 5
+            2 -> 3
+            3 -> 2
+            else -> if (index < MERCHANT_SEARCH_LINES) 1 else 0
         }
-        if (letters >= 3 && name == name.uppercase(Locale.ROOT)) score += 4
+        if (letters >= 3 && name == name.uppercase()) score += 4
+        if (name.length in 6..34) score += 2
         if (businessWords.any { lower.contains(it) }) score += 4
         if (retailWords.any { lower.contains(it) }) score += 2
-        if (containsAnyWord(lower, weakMerchantWords)) score -= 6
+        if (containsAnyWord(lower, weakMerchantWords)) score -= 8
         if (name.any(Char::isDigit)) score -= 4
-        if (name.length > 44) score -= 2
+        if (name.length > 44) score -= 4
+        if (name.endsWith(".") || name.endsWith(":") || name.endsWith(",")) score -= 2
         return name to score
     }
 
@@ -754,6 +774,7 @@ object ReceiptParser {
         val lower = line.lowercase(Locale.ROOT)
         if (containsAnyWord(lower, merchantRejectWords)) return false
         if (merchantRejectSubstrings.any { lower.contains(it) }) return false
+        if (merchantSloganPhrases.any { lower.contains(it) }) return false
         if (dateMatchesOn(line).isNotEmpty()) return false
         if (streetRegex.containsMatchIn(line)) return false
         if (postalRegex.containsMatchIn(line)) return false

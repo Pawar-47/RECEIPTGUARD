@@ -22,11 +22,23 @@ class AppLockSession @Inject constructor() {
     private val _unlocked = MutableStateFlow(false)
     val unlocked: StateFlow<Boolean> = _unlocked.asStateFlow()
 
+    /** Whether the app lock is turned on at all; with it off nothing ever waits. */
+    private val _enabled = MutableStateFlow(false)
+
     /** True from the moment the credential prompt opens until its answer arrives. */
     private val _authenticating = MutableStateFlow(false)
     val authenticating: StateFlow<Boolean> = _authenticating.asStateFlow()
 
     private var pending: (() -> Unit)? = null
+
+    /**
+     * Follows the setting. Turning the lock off counts as unlocked, so an action pressed while
+     * the lock is off runs at once instead of waiting for a prompt that never comes.
+     */
+    fun setEnabled(enabled: Boolean) {
+        _enabled.value = enabled
+        if (!enabled) _unlocked.value = true
+    }
 
     fun beginAuthentication() {
         _authenticating.value = true
@@ -46,16 +58,16 @@ class AppLockSession @Inject constructor() {
     fun lock() {
         // The credential prompt is part of this app's own flow: locking behind it would
         // ask for the same credential twice and throw away what the user was doing.
-        if (_authenticating.value) return
+        if (!_enabled.value || _authenticating.value) return
         _unlocked.value = false
     }
 
     /**
-     * Runs an action now, or after the vault is unlocked when it is locked. The action is kept
-     * once, so pressing the same thing again cannot run it twice.
+     * Runs an action now, or after the vault is unlocked when the lock is on and waiting.
+     * The action is kept once, so pressing the same thing again cannot run it twice.
      */
     fun runWhenUnlocked(action: () -> Unit) {
-        if (_unlocked.value) {
+        if (!_enabled.value || _unlocked.value) {
             action()
         } else {
             pending = action

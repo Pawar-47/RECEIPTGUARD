@@ -217,9 +217,10 @@ class PurchaseFormViewModel @Inject constructor(
 
         update { it.copy(error = null) }
         viewModelScope.launch {
-            // A receipt saved twice stays one record. The shop, the day, the amount and the
-            // printed reference are compared — never the file, and never the product names
-            // alone — so a receipt read again is offered however it was photographed.
+            try {
+                // A receipt saved twice stays one record. The shop, the day, the amount and the
+                // printed reference are compared — never the file, and never the product names
+                // alone — so a receipt read again is offered however it was photographed.
             if (!current.isEditing && !keepDuplicate) {
                 val same = purchaseRepository.findSameReceipt(
                     merchantName = current.merchant,
@@ -348,6 +349,16 @@ class PurchaseFormViewModel @Inject constructor(
 
             keepDuplicate = false
             update { it.copy(saving = false, savedId = id) }
+            } catch (failure: Throwable) {
+                // A save that fails says so instead of leaving the button doing nothing.
+                update {
+                    it.copy(
+                        saving = false,
+                        error = "This purchase could not be saved. Your receipt and what you " +
+                            "typed are still here — try Save again.",
+                    )
+                }
+            }
         }
     }
 
