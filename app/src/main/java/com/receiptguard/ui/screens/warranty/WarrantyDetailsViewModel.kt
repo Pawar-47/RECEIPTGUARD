@@ -57,16 +57,18 @@ class WarrantyDetailsViewModel @Inject constructor(
                 row.type == DeadlineType.WARRANTY &&
                     row.purchaseItemId == warranty.purchaseItemId
             }
+            val newDate = date
             when {
-                deadline == null && date != null -> deadlineRepository.create(
+                newDate == null && deadline != null -> deadlineRepository.delete(deadline)
+                newDate == null -> Unit
+                deadline == null -> deadlineRepository.create(
                     purchaseId = warranty.purchaseId,
                     type = DeadlineType.WARRANTY,
-                    dueDate = date,
+                    dueDate = newDate,
                     startDate = warranty.startDate,
                     purchaseItemId = warranty.purchaseItemId,
                 )
-                deadline != null && date == null -> deadlineRepository.delete(deadline)
-                deadline != null -> deadlineRepository.update(deadline.copy(dueDate = date))
+                else -> deadlineRepository.update(deadline.copy(dueDate = newDate))
             }
             _state.value = _state.value.copy(warranty = updated)
         }
