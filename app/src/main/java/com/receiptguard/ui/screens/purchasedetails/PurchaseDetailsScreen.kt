@@ -44,6 +44,7 @@ import com.receiptguard.ui.components.EmptyState
 import com.receiptguard.ui.components.IconBubble
 import com.receiptguard.ui.components.InsetGroup
 import com.receiptguard.ui.components.PillTone
+import com.receiptguard.ui.components.RoundIconButton
 import com.receiptguard.ui.components.ScreenHeader
 import com.receiptguard.ui.components.SecondaryButton
 import com.receiptguard.ui.components.StatusPill
@@ -84,9 +85,17 @@ fun PurchaseDetailsScreen(
                 IconButton(onClick = { onEdit(viewModel.purchaseId) }) {
                     Icon(AppIcons.edit, contentDescription = "Edit purchase")
                 }
-                IconButton(onClick = { confirmDelete = true }) {
-                    Icon(AppIcons.delete, contentDescription = "Delete purchase")
-                }
+                // Red on a pale red circle, and larger than the quiet actions beside it, so the
+                // destructive action is never mistaken for one of them.
+                RoundIconButton(
+                    icon = AppIcons.delete,
+                    label = "Delete purchase",
+                    onClick = { confirmDelete = true },
+                    tint = MaterialTheme.colorScheme.error,
+                    container = MaterialTheme.colorScheme.errorContainer,
+                    size = 44.dp,
+                    iconSize = 22.dp,
+                )
             },
         )
 

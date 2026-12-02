@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.Color
  * Colour tokens transcribed from the ReceiptGuard Stitch design system.
  * System Blue anchors action and trust; grouped grey carries the surface hierarchy;
  * green, amber and red carry protection status and are always paired with an icon and label.
+ * Green is reserved for time that is genuinely left, so it never decorates an ordinary
+ * label, a count or a purchase: those stay neutral grey.
  */
 
 // Brand
@@ -38,8 +40,9 @@ val LightWarningContainer = Color(0xFFFFDCBF)
 val LightOnWarningContainer = Color(0xFF2D1600)
 val LightSuccess = Color(0xFF006E28)
 val LightOnSuccess = Color(0xFFFFFFFF)
-val LightSuccessContainer = Color(0xFF72FE88)
-val LightOnSuccessContainer = Color(0xFF002107)
+// A soft tint behind a muted green: a status reads calmly, never as a neon badge.
+val LightSuccessContainer = Color(0xFFE8F3EA)
+val LightOnSuccessContainer = Color(0xFF1E6A36)
 val LightBackground = Color(0xFFF2F2F7)
 val LightOnBackground = Color(0xFF1A1C1F)
 val LightSurface = Color(0xFFF2F2F7)
@@ -82,8 +85,8 @@ val DarkWarningContainer = Color(0xFF6A3B00)
 val DarkOnWarningContainer = Color(0xFFFFDCBF)
 val DarkSuccess = Color(0xFF53E16F)
 val DarkOnSuccess = Color(0xFF003911)
-val DarkSuccessContainer = Color(0xFF00531C)
-val DarkOnSuccessContainer = Color(0xFF72FE88)
+val DarkSuccessContainer = Color(0xFF1D3B26)
+val DarkOnSuccessContainer = Color(0xFFA6D9B4)
 val DarkBackground = Color(0xFF111317)
 val DarkOnBackground = Color(0xFFE2E2E7)
 val DarkSurface = Color(0xFF111317)

@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.receiptguard.core.util.Money
 import com.receiptguard.ui.theme.CardShape
@@ -75,7 +76,7 @@ fun StatusPill(
         }
         PillTone.Neutral -> {
             container = scheme.surfaceContainer
-            content = scheme.onSurface
+            content = scheme.onSurfaceVariant
         }
     }
     Surface(color = container, contentColor = content, shape = PillShape, modifier = modifier) {
@@ -270,12 +271,15 @@ fun ScreenHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.weight(1f, fill = false),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             if (onBack != null) {
                 RoundIconButton(icon = com.receiptguard.ui.icons.AppIcons.back, label = "Back", onClick = onBack)
                 Spacer(modifier = Modifier.size(Dimens.gutterSm))
             }
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
@@ -287,6 +291,8 @@ fun ScreenHeader(
                     text = title,
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -298,6 +304,10 @@ fun ScreenHeader(
     }
 }
 
+/**
+ * A round action in a header. The size and the icon are set by the caller where an action
+ * has to be unmistakable — a destructive one, say — and default to the quiet 40dp control.
+ */
 @Composable
 fun RoundIconButton(
     icon: ImageVector,
@@ -306,17 +316,19 @@ fun RoundIconButton(
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
     container: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    size: Dp = 40.dp,
+    iconSize: Dp = 20.dp,
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.size(40.dp),
+        modifier = modifier.size(size),
         shape = CircleShape,
         color = container,
         contentColor = tint,
         shadowElevation = 1.dp,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = label, modifier = Modifier.size(iconSize))
         }
     }
 }

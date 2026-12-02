@@ -121,8 +121,9 @@ private fun HomeHeader(onOpenSettings: () -> Unit) {
         ) {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.primary,
+                // Graphite and silver: the shield marks the vault, it is not a status.
+                color = MaterialTheme.colorScheme.inverseSurface,
+                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                 modifier = Modifier.size(32.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -159,7 +160,7 @@ private fun HomeHeader(onOpenSettings: () -> Unit) {
                         AppIcons.verified,
                         contentDescription = null,
                         modifier = Modifier.size(15.dp),
-                        tint = MaterialTheme.extended.success,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
                         text = "On this device",
@@ -205,8 +206,8 @@ private fun ProtectedValueCard(
                 Surface(
                     onClick = onOpenLatest,
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
@@ -226,14 +227,14 @@ private fun ProtectedValueCard(
                     value = "${state.purchaseCount}",
                     label = "Purchases",
                     icon = AppIcons.purchases,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
                 MetricTile(
                     value = "${state.warrantyCount}",
                     label = "Warranties",
                     icon = AppIcons.verified,
-                    tint = MaterialTheme.extended.success,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -242,7 +243,7 @@ private fun ProtectedValueCard(
                     value = "${state.returnCount}",
                     label = "Return windows",
                     icon = AppIcons.deadlines,
-                    tint = MaterialTheme.extended.warning,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
                 MetricTile(
@@ -313,11 +314,20 @@ private fun NeedsAttention(
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+            // A count is information, not a status: only "All clear" carries a colour.
             Surface(
                 onClick = onOpenAll,
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                color = if (items.isEmpty()) {
+                    MaterialTheme.extended.successContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainer
+                },
+                contentColor = if (items.isEmpty()) {
+                    MaterialTheme.extended.onSuccessContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
             ) {
                 Text(
                     text = if (items.isEmpty()) {
@@ -373,39 +383,29 @@ private fun AttentionCard(item: HomeViewModel.AttentionItem, onClick: () -> Unit
             modifier = Modifier.padding(Dimens.gutterLg),
             verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
         ) {
+            // The product, then its merchant: the countdowns live in the rows below, so
+            // nothing repeats a deadline in the header.
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
                 verticalAlignment = Alignment.Top,
             ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    InitialsTile(initials = initialsOf(item.title), seed = item.title)
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = item.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = item.merchant,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                InitialsTile(initials = initialsOf(item.title), seed = item.title)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = item.merchant,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Spacer(Modifier.width(Dimens.gutterSm))
-                StatusPill(
-                    text = Dates.countdownShort(item.dueDate),
-                    tone = deadlineTone(item.daysLeft),
-                    icon = AppIcons.schedule,
-                )
             }
 
             // Return and warranty are counted apart: each row carries its own date and colour.
@@ -484,12 +484,12 @@ private fun DeadlineRow(alert: HomeViewModel.AttentionAlert) {
                 deadlineIcon(alert.type),
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
-                tint = deadlineTint(alert.type),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 text = deadlineLabel(alert),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -638,8 +638,8 @@ private fun CardShell(content: @Composable androidx.compose.foundation.layout.Co
 private fun InitialsTile(initials: String, seed: String) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.size(40.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -670,14 +670,6 @@ private fun deadlineLabel(alert: HomeViewModel.AttentionAlert): String = when (a
     else -> "${alert.type.label} · ${Dates.formatShort(alert.dueDate)}"
 }
 
-/** Amber for a return window, sage for coverage: two kinds, always with their label. */
-@Composable
-private fun deadlineTint(type: DeadlineType) = when (type) {
-    DeadlineType.RETURN -> MaterialTheme.extended.warning
-    DeadlineType.WARRANTY, DeadlineType.EXTENDED_WARRANTY -> MaterialTheme.extended.success
-    else -> MaterialTheme.colorScheme.onSurfaceVariant
-}
-
 private fun deadlineIcon(type: DeadlineType): ImageVector = when (type) {
     DeadlineType.RETURN -> AppIcons.schedule
     DeadlineType.WARRANTY, DeadlineType.EXTENDED_WARRANTY -> AppIcons.verified
@@ -688,7 +680,10 @@ private fun deadlineIcon(type: DeadlineType): ImageVector = when (type) {
     DeadlineType.CUSTOM -> AppIcons.calendar
 }
 
-/** Soft green while there is time, amber when it is close, red once it has passed. */
+/**
+ * The only colour in the section: soft green while there is time, amber when it is close and
+ * restrained red once it has passed. Every other label, icon and count stays neutral.
+ */
 private fun deadlineTone(daysLeft: Long): PillTone = when {
     daysLeft < 0 -> PillTone.Urgent
     daysLeft <= 14 -> PillTone.Warning
