@@ -25,7 +25,8 @@ in `stitch_receiptguard_mobile_app_design/`.
 | Full-text search (Room FTS4 over merchant, product, notes, OCR text, serial, order number, items) | Complete |
 | Receipt scanning (ML Kit Document Scanner), gallery and PDF import | Complete |
 | OCR reading of up to three pages, rows rebuilt in reading order | Complete |
-| Context-aware receipt parsing (product, merchant, date, total, order number) | Complete |
+| Context-aware receipt parsing (product, merchant, address, totals, references) | Complete |
+| Return windows and warranties read from the receipt (days, years or printed dates) | Complete |
 | OCR review with editable suggestions and duplicate detection | Complete |
 | Backup and restore (versioned ZIP with `backup.json` + original files) | Complete |
 | Settings, reminder schedule, theme | Complete |
@@ -78,10 +79,18 @@ com.receiptguard
 - **Labels are read as meaning, not as wording.** "Item", "Product", "Description" and "Goods"
   all name the product, on the line or as a heading above it, and the product, its items and
   its order number are carried into the purchase as editable suggestions.
+- **A receipt is a structure, not a list of words.** A number is money only with a decimal
+  fraction or a currency glyph, or on a summary line; that is why a store number, a street
+  number, a ZIP code and "2 years" never become prices or products. Addresses, store numbers,
+  reference lines and policy sentences are never items.
+- **Protection dates come from the receipt.** "Return policy: 30 days" and "Warranty: 2 years"
+  are counted from the purchase date, and a printed "Return by" or "Warranty expires" date
+  wins over a stated duration.
 - **One purchase, one attention card.** A return window and a warranty for the same product
   share one card, and each alert keeps its own countdown.
-- **The purchase summary is a gradient card.** An iris-to-violet sweep with white content in
-  both themes, readable above 4.5:1, in place of the flat blue block.
+- **The purchase summary is a tonal card.** White with a whisper of iris at the top, the
+  amount in the foreground and one line of counts: it steps out of the grouped background
+  like every other card instead of being a coloured block.
 - **Reminders are reconciled, never trusted.** Every sync deletes a deadline's reminders and
   rebuilds them from settings, then re-arms the alarms. That is what makes reboots, app
   updates, timezone changes and permission changes recoverable.

@@ -110,19 +110,28 @@ class PurchaseFormViewModel @Inject constructor(
                 )
             } else {
                 val scan = scanSession.draft.value
-                val scannedDate = runCatching { LocalDate.parse(scan.dateText) }.getOrNull()
+                val scannedCurrency = scan.currencyCode.ifBlank { settings.defaultCurrency }
                 _state.value = _state.value.copy(
                     loading = false,
-                    currency = scan.currencyCode.ifBlank { settings.defaultCurrency },
+                    currency = scannedCurrency,
                     categories = categories,
                     title = scan.title,
                     merchant = scan.merchant,
                     amountText = scan.totalText,
-                    purchaseDate = scannedDate ?: _state.value.purchaseDate,
+                    purchaseDate = parseDate(scan.dateText) ?: _state.value.purchaseDate,
+                    serialNumber = scan.serialNumber,
                     orderNumber = scan.orderNumber,
-                    items = scan.items.map { name ->
+                    returnDate = parseDate(scan.returnText),
+                    warrantyEndDate = parseDate(scan.warrantyText),
+                    items = scan.items.map { item ->
                         nextItemKey += 1
-                        ItemRow(key = nextItemKey, name = name)
+                        ItemRow(
+                            key = nextItemKey,
+                            name = item.name,
+                            amountText = item.totalMinor
+                                ?.let { minor -> formatAmountInput(minor, scannedCurrency) }
+                                .orEmpty(),
+                        )
                     },
                     ocrText = scan.ocrText,
                 )
@@ -254,6 +263,9 @@ class PurchaseFormViewModel @Inject constructor(
     private fun update(transform: (UiState) -> UiState) {
         _state.value = transform(_state.value)
     }
+
+    private fun parseDate(text: String): LocalDate? =
+        if (text.isBlank()) null else runCatching { LocalDate.parse(text) }.getOrNull()
 
     private fun formatAmountInput(amountMinor: Long, currencyCode: String): String {
         val digits = Money.fractionDigits(currencyCode)

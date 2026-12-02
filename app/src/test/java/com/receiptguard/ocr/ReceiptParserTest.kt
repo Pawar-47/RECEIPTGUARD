@@ -149,7 +149,7 @@ class ReceiptParserTest {
             TOTAL 8.25
         """.trimIndent()
         val suggestion = ReceiptParser.parse(text, "USD")
-        assertEquals(listOf("Flat White", "Almond Croissant"), suggestion.items)
+        assertEquals(listOf("Flat White", "Almond Croissant"), suggestion.items.map { it.name })
     }
 
     @Test
@@ -157,7 +157,7 @@ class ReceiptParserTest {
         val text = "AUDIO STORE\nItem\nHeadphones\nTOTAL 199.00"
         val suggestion = ReceiptParser.parse(text, "USD")
         assertEquals("Headphones", suggestion.product)
-        assertEquals(listOf("Headphones"), suggestion.items)
+        assertEquals(listOf("Headphones"), suggestion.items.map { it.name })
     }
 
     @Test
@@ -188,7 +188,7 @@ class ReceiptParserTest {
         val text = "SHOP\nItem Headphones 199.00\nTOTAL 199.00"
         val suggestion = ReceiptParser.parse(text, "USD")
         assertEquals("Headphones", suggestion.product)
-        assertEquals(listOf("Headphones"), suggestion.items)
+        assertEquals(listOf("Headphones"), suggestion.items.map { it.name })
     }
 
     @Test
@@ -204,5 +204,74 @@ class ReceiptParserTest {
     fun `a plain total is not read as an order number`() {
         val suggestion = ReceiptParser.parse("SHOP\nTOTAL 42.00", "USD")
         assertNull(suggestion.orderNumber)
+    }
+
+    // A receipt that labels nothing but its policies: the structure has to carry the
+    // reading, not a field name.
+    private val applianceReceipt = """
+        Home & Appliance Outlet
+        Store #108
+        108 Market Avenue
+        Austin TX 78701
+        11/18/2026
+
+        Item
+        Espresso Coffee Machine
+        Qty 1         $299.00
+
+        Subtotal      $299.00
+        Tax            $24.67
+        Total         $323.67
+
+        Receipt #90412
+        Return policy: 30 days from purchase
+        Warranty: 2 years
+    """.trimIndent()
+
+    @Test
+    fun `the merchant is the shop, not its store number or its address`() {
+        val suggestion = ReceiptParser.parse(applianceReceipt, "USD")
+        assertEquals("Home & Appliance Outlet", suggestion.merchant)
+    }
+
+    @Test
+    fun `the product is the item, not the address`() {
+        val suggestion = ReceiptParser.parse(applianceReceipt, "USD")
+        assertEquals("Espresso Coffee Machine", suggestion.product)
+    }
+
+    @Test
+    fun `only the purchased item becomes an item, with its quantity and price`() {
+        val suggestion = ReceiptParser.parse(applianceReceipt, "USD")
+        assertEquals(listOf("Espresso Coffee Machine"), suggestion.items.map { it.name })
+        assertEquals(1, suggestion.items.single().quantity)
+        assertEquals(29900L, suggestion.items.single().totalMinor)
+    }
+
+    @Test
+    fun `the total ignores the subtotal and the tax`() {
+        assertEquals(32367L, ReceiptParser.parse(applianceReceipt, "USD").totalMinor)
+    }
+
+    @Test
+    fun `a return window is read from its policy line`() {
+        val suggestion = ReceiptParser.parse(applianceReceipt, "USD")
+        assertEquals(LocalDate.of(2026, 12, 18), suggestion.returnBy)
+    }
+
+    @Test
+    fun `a warranty is read from its duration`() {
+        val suggestion = ReceiptParser.parse(applianceReceipt, "USD")
+        assertEquals(LocalDate.of(2028, 11, 18), suggestion.warrantyEnd)
+    }
+
+    @Test
+    fun `a receipt number is the reference and a store number is not`() {
+        assertEquals("90412", ReceiptParser.parse(applianceReceipt, "USD").orderNumber)
+    }
+
+    @Test
+    fun `no serial number is invented`() {
+        assertNull(ReceiptParser.parse(applianceReceipt, "USD").serialNumber)
     }
 }

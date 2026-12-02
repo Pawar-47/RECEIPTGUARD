@@ -25,7 +25,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.receiptguard.core.util.Dates
+import com.receiptguard.core.util.Money
 import com.receiptguard.ui.components.ElevatedCard
+import com.receiptguard.ui.components.IconLabelRow
 import com.receiptguard.ui.components.PillTone
 import com.receiptguard.ui.components.PrimaryButton
 import com.receiptguard.ui.components.ScreenHeader
@@ -35,6 +38,7 @@ import com.receiptguard.ui.icons.AppIcons
 import com.receiptguard.ui.theme.Dimens
 import com.receiptguard.ui.theme.MonoFamily
 import com.receiptguard.ui.theme.extended
+import java.time.LocalDate
 
 @Composable
 fun OcrReviewScreen(
@@ -175,22 +179,71 @@ fun OcrReviewScreen(
                 ElevatedCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.gutterLg)) {
                     Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
                         Text("Items we found", style = MaterialTheme.typography.titleMedium)
-                        draft.items.forEach { name ->
+                        draft.items.forEach { item ->
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(
-                                    AppIcons.check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.extended.success,
-                                )
-                                Text(name, style = MaterialTheme.typography.bodyMedium)
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        AppIcons.check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.extended.success,
+                                    )
+                                    Text(
+                                        text = if ((item.quantity ?: 1) > 1) {
+                                            "${item.quantity} × ${item.name}"
+                                        } else {
+                                            item.name
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
+                                if (item.totalMinor != null) {
+                                    Text(
+                                        text = Money.format(item.totalMinor, draft.currencyCode),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
                             }
                         }
                         Text(
                             text = "They are filled into the purchase form, where you can change or remove them.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            val returnDate = readableDate(draft.returnText)
+            val warrantyDate = readableDate(draft.warrantyText)
+            if (returnDate != null || warrantyDate != null) {
+                ElevatedCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.gutterLg)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                        Text("Protection we found", style = MaterialTheme.typography.titleMedium)
+                        if (returnDate != null) {
+                            IconLabelRow(
+                                icon = AppIcons.schedule,
+                                text = "Return window ends $returnDate",
+                                tint = MaterialTheme.extended.warning,
+                            )
+                        }
+                        if (warrantyDate != null) {
+                            IconLabelRow(
+                                icon = AppIcons.shield,
+                                text = "Warranty ends $warrantyDate",
+                                tint = MaterialTheme.extended.success,
+                            )
+                        }
+                        Text(
+                            text = "They are filled into the purchase form, where you can change them.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -231,4 +284,10 @@ fun OcrReviewScreen(
             Spacer(Modifier.height(Dimens.section))
         }
     }
+}
+
+/** The stored date is ISO; a person reads "Dec 18, 2026". */
+private fun readableDate(text: String): String? {
+    if (text.isBlank()) return null
+    return runCatching { Dates.format(LocalDate.parse(text)) }.getOrDefault(text)
 }

@@ -48,13 +48,12 @@ import com.receiptguard.ui.components.SectionHeader
 import com.receiptguard.ui.components.StatusPill
 import com.receiptguard.ui.components.initialsOf
 import com.receiptguard.ui.icons.AppIcons
-import com.receiptguard.ui.theme.DarkHeroEnd
-import com.receiptguard.ui.theme.DarkHeroStart
+import com.receiptguard.ui.theme.DarkHeroWashEnd
+import com.receiptguard.ui.theme.DarkHeroWashStart
 import com.receiptguard.ui.theme.Dimens
 import com.receiptguard.ui.theme.DollarAmountSmallStyle
-import com.receiptguard.ui.theme.HeroOn
-import com.receiptguard.ui.theme.LightHeroEnd
-import com.receiptguard.ui.theme.LightHeroStart
+import com.receiptguard.ui.theme.LightHeroWashEnd
+import com.receiptguard.ui.theme.LightHeroWashStart
 import com.receiptguard.ui.theme.LocalDarkTheme
 import com.receiptguard.ui.theme.extended
 
@@ -166,95 +165,92 @@ private fun HomeHeader(state: HomeViewModel.UiState, onOpenSettings: () -> Unit)
     }
 }
 
+/**
+ * The purchase summary, in the same tonal language as every other card: white with a
+ * whisper of iris at the top, the amount in the foreground, and a single plain line of
+ * counts. It is deliberately compact, so a saved receipt is summarised rather than being
+ * announced by a coloured block.
+ */
 @Composable
 private fun ProtectionOverview(state: HomeViewModel.UiState) {
     val isDark = LocalDarkTheme.current
-    val shape = RoundedCornerShape(24.dp)
-    val brush = Brush.linearGradient(
+    val shape = RoundedCornerShape(20.dp)
+    val wash = Brush.linearGradient(
         colors = if (isDark) {
-            listOf(DarkHeroStart, DarkHeroEnd)
+            listOf(DarkHeroWashStart, DarkHeroWashEnd)
         } else {
-            listOf(LightHeroStart, LightHeroEnd)
+            listOf(LightHeroWashStart, LightHeroWashEnd)
         },
     )
-    val muted = HeroOn.copy(alpha = 0.82f)
 
     Surface(
         shape = shape,
         color = Color.Transparent,
-        contentColor = HeroOn,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 1.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .background(brush = brush, shape = shape),
+            .background(brush = wash, shape = shape),
     ) {
         Column(
-            modifier = Modifier.padding(Dimens.gutterXl),
-            verticalArrangement = Arrangement.spacedBy(Dimens.gutterLg),
+            modifier = Modifier.padding(Dimens.gutterLg),
+            verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
-                    Text(
-                        text = "Protected purchase value",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = muted,
-                    )
-                    Text(
-                        text = Money.format(state.protectedMinor, state.currency),
-                        style = MaterialTheme.typography.displayMedium,
-                        color = HeroOn,
-                    )
-                    if (state.mixedCurrencies) {
-                        Text(
-                            text = "Includes purchases in other currencies",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = muted,
-                        )
-                    }
-                }
-                Surface(
-                    shape = RoundedCornerShape(percent = 50),
-                    color = HeroOn.copy(alpha = 0.18f),
-                    contentColor = HeroOn,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(
-                            horizontal = Dimens.gutterSm,
-                            vertical = Dimens.gutterXs,
-                        ),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
-                    ) {
-                        Icon(AppIcons.verified, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Text("On this device", style = MaterialTheme.typography.labelMedium)
-                    }
+                    Icon(
+                        AppIcons.shield,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = "Protected value",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
+                StatusPill(text = "On this device", tone = PillTone.Success, icon = AppIcons.verified)
             }
 
-            HorizontalDivider(color = HeroOn.copy(alpha = 0.22f))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
-            ) {
-                OverviewStat("${state.warrantyCount}", "Warranties", Modifier.weight(1f))
-                OverviewStat("${state.returnCount}", "Returns", Modifier.weight(1f))
-                OverviewStat("${state.openClaimCount}", "Open claim", Modifier.weight(1f))
+            Text(
+                text = Money.format(state.protectedMinor, state.currency),
+                style = MaterialTheme.typography.displayMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (state.mixedCurrencies) {
+                Text(
+                    text = "Includes purchases in other currencies",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
+            Text(
+                text = summaryLine(state),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
 
-@Composable
-private fun OverviewStat(value: String, label: String, modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
-        Text(text = value, style = MaterialTheme.typography.titleLarge)
-        Text(text = label, style = MaterialTheme.typography.bodySmall)
-    }
-}
+/** "12 purchases · 9 warranties · 2 return windows", in plain words. */
+private fun summaryLine(state: HomeViewModel.UiState): String = buildList {
+    add(countOf(state.purchaseCount, "purchase"))
+    if (state.warrantyCount > 0) add(countOf(state.warrantyCount, "warranty", "warranties"))
+    if (state.returnCount > 0) add(countOf(state.returnCount, "return window"))
+    if (state.openClaimCount > 0) add(countOf(state.openClaimCount, "open claim"))
+}.joinToString(" · ")
+
+private fun countOf(value: Int, singular: String, plural: String = "${singular}s"): String =
+    if (value == 1) "1 $singular" else "$value $plural"
 
 @Composable
 private fun NeedsAttention(

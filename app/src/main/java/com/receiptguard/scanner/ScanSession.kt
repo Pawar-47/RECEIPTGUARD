@@ -22,7 +22,10 @@ class ScanSession @Inject constructor() {
         val totalText: String = "",
         val currencyCode: String = "USD",
         val orderNumber: String = "",
-        val items: List<String> = emptyList(),
+        val serialNumber: String = "",
+        val returnText: String = "",
+        val warrantyText: String = "",
+        val items: List<com.receiptguard.ocr.ReceiptParser.Item> = emptyList(),
         val duplicateOfTitle: String? = null,
     )
 
@@ -39,6 +42,9 @@ class ScanSession @Inject constructor() {
             totalText = parsed.totalMinor?.let { minor -> formatMinor(minor) }.orEmpty(),
             currencyCode = parsed.currencyCode ?: "USD",
             orderNumber = parsed.orderNumber.orEmpty(),
+            serialNumber = parsed.serialNumber.orEmpty(),
+            returnText = parsed.returnBy?.toString().orEmpty(),
+            warrantyText = parsed.warrantyEnd?.toString().orEmpty(),
             items = parsed.items,
         )
     }
