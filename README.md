@@ -20,18 +20,19 @@ in `stitch_receiptguard_mobile_app_design/`.
 | Purchase CRUD, items, archive, delete, timeline | Complete |
 | Deadlines (8 types), statuses, per-deadline reminders | Complete |
 | Reminder engine (AlarmManager + WorkManager repair, boot recovery, snooze, handled) | Complete |
-| Warranties as independent coverage periods | Complete |
+| Warranties as independent coverage periods, with an add-cover flow | Complete |
 | Claims, repairs, activity timeline | Complete |
 | Full-text search (Room FTS4 over merchant, product, notes, OCR text, serial, order number, items) | Complete |
 | Receipt scanning (ML Kit Document Scanner), gallery and PDF import | Complete |
 | OCR review with editable suggestions and duplicate detection | Complete |
 | Backup and restore (versioned ZIP with `backup.json` + original files) | Complete |
-| Settings, app lock preference, reminder schedule, theme | Complete |
+| Settings, reminder schedule, theme | Complete |
+| App lock (defers to the device's own credential check) | Complete |
 | Pro upgrade via Google Play Billing | Implemented; needs products published in Play Console |
 | Unit tests (reminder policy, money parsing, receipt parsing) | Complete |
 | CSV export of every purchase | Complete |
 | Claim-ready PDF report per purchase | Complete |
-| App lock enforcement, document viewer | **Not yet built** |
+| Document viewer | **Not yet built** — receipt pages are recorded and listed, not rendered full screen |
 
 ## Tech stack
 
