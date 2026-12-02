@@ -16,15 +16,15 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.receiptguard.domain.model.ThemeMode
+import com.receiptguard.domain.security.AppLockSession
 import com.receiptguard.ui.components.AddPurchasePill
 import com.receiptguard.ui.components.AppBottomBar
 import com.receiptguard.ui.navigation.ReceiptGuardNavHost
@@ -32,16 +32,24 @@ import com.receiptguard.ui.navigation.Routes
 import com.receiptguard.ui.screens.lock.AppLockScreen
 import com.receiptguard.ui.theme.ReceiptGuardTheme
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    @Inject lateinit var appLockSession: AppLockSession
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+
+        // Leaving the app locks the vault again; coming back asks for the device credential.
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { appLockSession.lock() }
+
         setContent {
             val viewModel: MainViewModel = hiltViewModel()
             val state by viewModel.state.collectAsStateWithLifecycle()
+            val unlocked by appLockSession.unlocked.collectAsStateWithLifecycle()
 
             val systemDark = isSystemInDarkTheme()
             val dark = when (state.settings.themeMode) {
@@ -52,9 +60,8 @@ class MainActivity : ComponentActivity() {
 
             ReceiptGuardTheme(darkTheme = dark) {
                 if (state.ready) {
-                    var unlocked by rememberSaveable { mutableStateOf(false) }
                     if (state.settings.appLockEnabled && !unlocked) {
-                        AppLockScreen(onUnlocked = { unlocked = true })
+                        AppLockScreen(onUnlocked = appLockSession::unlock)
                     } else {
                         ReceiptGuardShell(startOnboarding = !state.settings.onboardingComplete)
                     }

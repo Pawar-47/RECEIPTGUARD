@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,7 +41,8 @@ enum class PillTone { Success, Warning, Urgent, Neutral, Accent }
 
 /**
  * A status chip. Every tone carries an icon and a word, so urgency never depends on
- * colour alone.
+ * colour alone. The label sits on one line, centred, in a chip that is never shorter
+ * than a chip with an icon, and it wraps to two lines only when the caller asks for it.
  */
 @Composable
 fun StatusPill(
@@ -47,6 +50,7 @@ fun StatusPill(
     tone: PillTone = PillTone.Neutral,
     icon: ImageVector? = null,
     modifier: Modifier = Modifier,
+    maxLines: Int = 1,
 ) {
     val scheme = MaterialTheme.colorScheme
     val extended = MaterialTheme.extended
@@ -76,9 +80,11 @@ fun StatusPill(
     }
     Surface(color = container, contentColor = content, shape = PillShape, modifier = modifier) {
         Row(
-            modifier = Modifier.padding(horizontal = Dimens.gutterSm, vertical = Dimens.gutterXs),
+            modifier = Modifier
+                .heightIn(min = 24.dp)
+                .padding(horizontal = Dimens.gutterSm, vertical = Dimens.gutterXs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.gutterXs, Alignment.CenterHorizontally),
         ) {
             if (icon != null) {
                 Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp))
@@ -86,8 +92,52 @@ fun StatusPill(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
+                maxLines = maxLines,
+                softWrap = maxLines > 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/**
+ * A chip that can be selected. Every chip in a group carries the same height and the
+ * same centred single line, so a long label shortens with an ellipsis rather than
+ * distorting the chip or moving the label inside it.
+ */
+@Composable
+fun SelectablePill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        shape = PillShape,
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = if (selected) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        modifier = modifier,
+    ) {
+        Box(
+            modifier = Modifier
+                .heightIn(min = 36.dp)
+                .widthIn(min = 36.dp)
+                .padding(horizontal = Dimens.gutterMd, vertical = Dimens.gutterSm),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -342,7 +392,14 @@ fun PrimaryButton(
             horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
         ) {
             if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-            Text(text = label, style = MaterialTheme.typography.labelLarge)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
         }
     }
 }
@@ -369,7 +426,14 @@ fun SecondaryButton(
             horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
         ) {
             if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
-            Text(text = label, style = MaterialTheme.typography.labelLarge)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
         }
     }
 }

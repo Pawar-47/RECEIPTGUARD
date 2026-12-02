@@ -119,4 +119,10 @@ class ScannerViewModel @Inject constructor(
         scanSession.update { it.copy(duplicateOfTitle = null) }
         _state.value = UiState(ready = true)
     }
+
+    /** Don't add this receipt: the scan is discarded and the entry screen comes back. */
+    fun cancelDuplicate() {
+        scanSession.clear()
+        _state.value = UiState()
+    }
 }

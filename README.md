@@ -29,8 +29,8 @@ in `stitch_receiptguard_mobile_app_design/`.
 | Return windows and warranties read from the receipt (days, years or printed dates) | Complete |
 | OCR review with editable suggestions and duplicate detection | Complete |
 | Backup and restore (versioned ZIP with `backup.json` + original files) | Complete |
-| Settings, reminder schedule, theme | Complete |
-| App lock (defers to the device's own credential check) | Complete |
+| Settings, reminder intervals (custom too) and delivery time, theme | Complete |
+| App lock (defers to the device's own credential check, and needs one) | Complete |
 | Pro upgrade via Google Play Billing | Implemented; needs products published in Play Console |
 | Unit tests (reminder policy, money parsing, receipt parsing) | Complete |
 | CSV export of every purchase | Complete |
@@ -93,7 +93,18 @@ com.receiptguard
   Two readings that both add up are ambiguous, so the receipt is left as read.
 - **The same receipt is saved once.** A photograph taken again or read again is matched on the
   shop, the day, the amount and the printed reference, so a second scan offers the saved
-  purchase instead of adding a duplicate; it can still be saved deliberately.
+  purchase instead of adding a duplicate; its prompt has three actions — open the saved receipt,
+  save this one anyway, or don't add it — and saving can never be an accident.
+- **One concern, one card.** A purchase's return window and its warranty share one card and each
+  row names its own deadline and countdown, with amber for a return and the accent for coverage.
+- **The purchase summary is a grid.** The amount above four small tiles, so every count can be read
+  on a small phone instead of being squeezed into one caption line.
+- **Reminders are chosen, not fixed.** Each interval is a chip ("30 days before", "On the day") with
+  a custom number of days, and the delivery time is picked with a clock in the device's own time zone.
+- **The vault locks when you leave it.** App lock needs a device screen lock, stays on once enabled
+  without locking the settings screen mid-change, and asks for the credential on every return.
+- **One pill component.** `StatusPill` and `SelectablePill` keep every chip centred, single-line and
+  the same height, so a long label shortens with an ellipsis instead of breaking the chip.
 - **One purchase, one attention card.** A return window and a warranty for the same product
   share one card, and each alert keeps its own countdown.
 - **The purchase summary is the standard card.** An elevated surface with a tinted icon, the

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -165,7 +166,7 @@ private fun HomeHeader(state: HomeViewModel.UiState, onOpenSettings: () -> Unit)
 @Composable
 private fun ProtectionOverview(state: HomeViewModel.UiState) {
     ElevatedCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.gutterLg)) {
-        Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -179,6 +180,7 @@ private fun ProtectionOverview(state: HomeViewModel.UiState) {
                         icon = AppIcons.shield,
                         container = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                         content = MaterialTheme.colorScheme.primary,
+                        size = 44.dp,
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
                         Text(
@@ -191,6 +193,13 @@ private fun ProtectionOverview(state: HomeViewModel.UiState) {
                             style = MaterialTheme.typography.headlineSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
+                        if (state.mixedCurrencies) {
+                            Text(
+                                text = "Includes other currencies",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
                 IconLabelRow(
@@ -199,32 +208,44 @@ private fun ProtectionOverview(state: HomeViewModel.UiState) {
                     tint = MaterialTheme.extended.success,
                 )
             }
-            if (state.mixedCurrencies) {
-                Text(
-                    text = "Includes purchases in other currencies",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                    SummaryTile("${state.purchaseCount}", "Purchases", Modifier.weight(1f))
+                    SummaryTile("${state.warrantyCount}", "Warranties", Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                    SummaryTile("${state.returnCount}", "Return windows", Modifier.weight(1f))
+                    SummaryTile("${state.openClaimCount}", "Open claims", Modifier.weight(1f))
+                }
             }
-            Text(
-                text = summaryLine(state),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
 
-/** "12 purchases · 9 warranties · 2 return windows", in plain words. */
-private fun summaryLine(state: HomeViewModel.UiState): String = buildList {
-    add(countOf(state.purchaseCount, "purchase"))
-    if (state.warrantyCount > 0) add(countOf(state.warrantyCount, "warranty", "warranties"))
-    if (state.returnCount > 0) add(countOf(state.returnCount, "return window"))
-    if (state.openClaimCount > 0) add(countOf(state.openClaimCount, "open claim"))
-}.joinToString(" · ")
-
-private fun countOf(value: Int, singular: String, plural: String = "${singular}s"): String =
-    if (value == 1) "1 $singular" else "$value $plural"
+/** One count of the summary, on its own small surface so each number can be read. */
+@Composable
+private fun SummaryTile(value: String, label: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Column(
+            modifier = Modifier.padding(Dimens.gutterMd),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(value, style = MaterialTheme.typography.titleLarge)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
 
 @Composable
 private fun NeedsAttention(
@@ -352,10 +373,10 @@ private fun AttentionAlertRow(alert: HomeViewModel.AttentionAlert) {
                 deadlineIcon(alert.type),
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = deadlineTint(alert.type),
             )
             Text(
-                text = "${alert.type.label} · ${Dates.formatShort(alert.dueDate)}",
+                text = deadlineLabel(alert),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -367,6 +388,22 @@ private fun AttentionAlertRow(alert: HomeViewModel.AttentionAlert) {
             tone = deadlineTone(alert.daysLeft),
         )
     }
+}
+
+/** "Return by Dec 18" and "Warranty to Nov 18, 2028" say what the date is for. */
+private fun deadlineLabel(alert: HomeViewModel.AttentionAlert): String = when (alert.type) {
+    DeadlineType.RETURN -> "Return by ${Dates.formatShort(alert.dueDate)}"
+    DeadlineType.WARRANTY, DeadlineType.EXTENDED_WARRANTY ->
+        "Warranty to ${Dates.formatShort(alert.dueDate)}"
+    else -> "${alert.type.label} · ${Dates.formatShort(alert.dueDate)}"
+}
+
+/** Amber for a return window, the accent for coverage: two kinds, always with their label. */
+@Composable
+private fun deadlineTint(type: DeadlineType) = when (type) {
+    DeadlineType.RETURN -> MaterialTheme.extended.warning
+    DeadlineType.WARRANTY, DeadlineType.EXTENDED_WARRANTY -> MaterialTheme.colorScheme.primary
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 private fun deadlineTone(daysLeft: Long): PillTone = when {

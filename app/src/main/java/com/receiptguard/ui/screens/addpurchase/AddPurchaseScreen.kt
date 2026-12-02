@@ -110,6 +110,7 @@ fun AddPurchaseScreen(
                     state = state,
                     onOpenPurchase = onOpenPurchase,
                     onSaveAnyway = viewModel::saveAnyway,
+                    onCancel = viewModel::cancelDuplicate,
                 )
             }
 
@@ -264,12 +265,16 @@ private fun RecommendedBadge() {
     }
 }
 
-/** The receipt is already in the vault, and it is never saved a second time by accident. */
+/**
+ * The receipt is already in the vault. Three actions, each with one meaning: open the saved
+ * receipt, save this one anyway, or don't add it and go back to the entry options.
+ */
 @Composable
 private fun AlreadySavedCard(
     state: ScannerViewModel.UiState,
     onOpenPurchase: (Long) -> Unit,
     onSaveAnyway: () -> Unit,
+    onCancel: () -> Unit,
 ) {
     ElevatedCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.gutterLg)) {
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd)) {
@@ -291,16 +296,21 @@ private fun AlreadySavedCard(
                     )
                 }
             }
+            PrimaryButton(
+                label = "Open saved receipt",
+                onClick = { state.duplicateOfId?.let(onOpenPurchase) },
+                icon = AppIcons.chevronRight,
+                modifier = Modifier.fillMaxWidth(),
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
-                PrimaryButton(
-                    label = "Open receipt",
-                    onClick = { state.duplicateOfId?.let(onOpenPurchase) },
-                    icon = AppIcons.chevronRight,
-                    modifier = Modifier.weight(1f),
-                )
                 SecondaryButton(
                     label = "Save anyway",
                     onClick = onSaveAnyway,
+                    modifier = Modifier.weight(1f),
+                )
+                SecondaryButton(
+                    label = "Don't add",
+                    onClick = onCancel,
                     modifier = Modifier.weight(1f),
                 )
             }

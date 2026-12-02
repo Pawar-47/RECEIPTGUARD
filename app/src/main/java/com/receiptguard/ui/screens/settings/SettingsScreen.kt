@@ -1,5 +1,7 @@
 package com.receiptguard.ui.screens.settings
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +15,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +26,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,7 +38,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.receiptguard.core.util.Dates
@@ -40,13 +51,13 @@ import com.receiptguard.ui.components.IconBubble
 import com.receiptguard.ui.components.InsetGroup
 import com.receiptguard.ui.components.PillTone
 import com.receiptguard.ui.components.ScreenHeader
+import com.receiptguard.ui.components.SelectablePill
 import com.receiptguard.ui.components.StatusPill
 import com.receiptguard.ui.icons.AppIcons
 import com.receiptguard.ui.theme.Dimens
-import com.receiptguard.ui.theme.PillShape
 import com.receiptguard.ui.theme.extended
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
@@ -54,8 +65,12 @@ fun SettingsScreen(
     onOpenPro: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
+    val context = LocalContext.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val appLock by viewModel.appLock.collectAsStateWithLifecycle()
     var nameDraft by remember(settings.userName) { mutableStateOf(settings.userName) }
+    var showCustomDays by remember { mutableStateOf(false) }
+    var showTime by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -104,36 +119,15 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
                 ) {
                     ThemeMode.entries.forEach { mode ->
-                        val selected = settings.themeMode == mode
-                        Surface(
+                        SelectablePill(
+                            label = when (mode) {
+                                ThemeMode.SYSTEM -> "System"
+                                ThemeMode.LIGHT -> "Light"
+                                ThemeMode.DARK -> "Dark"
+                            },
+                            selected = settings.themeMode == mode,
                             onClick = { viewModel.setThemeMode(mode) },
-                            shape = PillShape,
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainer
-                            },
-                            contentColor = if (selected) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.height(36.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(horizontal = Dimens.gutterLg),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    when (mode) {
-                                        ThemeMode.SYSTEM -> "System"
-                                        ThemeMode.LIGHT -> "Light"
-                                        ThemeMode.DARK -> "Dark"
-                                    },
-                                    style = MaterialTheme.typography.labelMedium,
-                                )
-                            }
-                        }
+                        )
                     }
                 }
             }
@@ -148,18 +142,34 @@ fun SettingsScreen(
                     onCheckedChange = viewModel::setNotificationsEnabled,
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                Column(modifier = Modifier.padding(Dimens.gutterLg)) {
-                    Text("Remind me before", style = MaterialTheme.typography.titleSmall)
-                    Spacer(Modifier.height(Dimens.gutterSm))
-                    // Six options wrap onto a second line on a narrow phone instead of
-                    // squeezing "On the day" out of its pill.
+                Column(
+                    modifier = Modifier.padding(Dimens.gutterLg),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
+                        Text("Remind me before", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            text = "Choose any number of moments; each one gets its own reminder.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
                         verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
                     ) {
-                        listOf(30, 14, 7, 3, 1, 0).forEach { offset ->
+                        val offsets = (listOf(30, 14, 7, 3, 1, 0) + settings.reminderOffsets)
+                            .distinct()
+                            .sortedDescending()
+                        offsets.forEach { offset ->
                             val selected = settings.reminderOffsets.contains(offset)
-                            Surface(
+                            SelectablePill(
+                                label = when (offset) {
+                                    0 -> "On the day"
+                                    1 -> "1 day before"
+                                    else -> "$offset days before"
+                                },
+                                selected = selected,
                                 onClick = {
                                     val next = if (selected) {
                                         settings.reminderOffsets - offset
@@ -168,68 +178,51 @@ fun SettingsScreen(
                                     }
                                     viewModel.setReminderOffsets(next.ifEmpty { listOf(0) })
                                 },
-                                shape = PillShape,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainer
-                                },
-                                contentColor = if (selected) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                modifier = Modifier.height(34.dp),
+                            )
+                        }
+                        SelectablePill(
+                            label = "Custom…",
+                            selected = false,
+                            onClick = { showCustomDays = true },
+                        )
+                    }
+
+                    Surface(
+                        onClick = { showTime = true },
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(Dimens.gutterLg),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
                             ) {
-                                Box(
-                                    modifier = Modifier.padding(horizontal = Dimens.gutterMd),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        if (offset == 0) "On the day" else "$offset d",
-                                        style = MaterialTheme.typography.labelSmall,
-                                    )
-                                }
+                                Text("Delivery time", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    text = "${formatTime(settings.reminderHour, settings.reminderMinute)} · your device's local time",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
+                            Text(
+                                text = "Change",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
                         }
                     }
-                    Spacer(Modifier.height(Dimens.gutterMd))
                     Text(
-                        text = "Reminders arrive at ${settings.reminderHour}:00 local time.",
+                        text = "Reminders are scheduled in your device's own time zone, so they " +
+                            "stay at the same local time after a flight or a clock change.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(Dimens.gutterSm))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
-                        verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
-                    ) {
-                        listOf(8, 9, 12, 18, 20).forEach { hour ->
-                            val selected = settings.reminderHour == hour
-                            Surface(
-                                onClick = { viewModel.setReminderHour(hour) },
-                                shape = PillShape,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainer
-                                },
-                                contentColor = if (selected) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                modifier = Modifier.height(34.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier.padding(horizontal = Dimens.gutterMd),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text("$hour:00", style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                        }
-                    }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                 Row(
@@ -239,7 +232,10 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
+                    ) {
                         Text("Exact alarm access", style = MaterialTheme.typography.titleSmall)
                         Text(
                             if (viewModel.canScheduleExactAlarms()) {
@@ -267,28 +263,11 @@ fun SettingsScreen(
                     trailing = {
                         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
                             CURRENCY_CHOICES.take(4).forEach { code ->
-                                Surface(
+                                SelectablePill(
+                                    label = code,
+                                    selected = settings.defaultCurrency == code,
                                     onClick = { viewModel.setCurrency(code) },
-                                    shape = PillShape,
-                                    color = if (settings.defaultCurrency == code) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainer
-                                    },
-                                    contentColor = if (settings.defaultCurrency == code) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    modifier = Modifier.height(32.dp),
-                                ) {
-                                    Box(
-                                        modifier = Modifier.padding(horizontal = Dimens.gutterSm),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(code, style = MaterialTheme.typography.labelSmall)
-                                    }
-                                }
+                                )
                             }
                         }
                     },
@@ -316,10 +295,47 @@ fun SettingsScreen(
                 SwitchRow(
                     icon = AppIcons.lock,
                     title = "App lock",
-                    subtitle = "Require biometrics each time ReceiptGuard opens",
+                    subtitle = if (appLock.deviceSecure) {
+                        "Ask for your device screen lock when ReceiptGuard opens"
+                    } else {
+                        "Needs a screen lock on this device"
+                    },
                     checked = settings.appLockEnabled,
                     onCheckedChange = viewModel::setAppLock,
                 )
+                if (!appLock.deviceSecure) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                    RowItem(
+                        icon = AppIcons.settings,
+                        title = "Set a screen lock",
+                        subtitle = "Open Android's screen lock settings, then come back here",
+                        onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+                            }
+                        },
+                    )
+                }
+                if (appLock.error != null) {
+                    Surface(
+                        onClick = viewModel::dismissAppLockMessage,
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.extended.warningContainer,
+                        contentColor = MaterialTheme.extended.onWarningContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(Dimens.gutterLg),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(Dimens.gutterMd),
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(AppIcons.warning, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Text(appLock.error ?: "", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                 Row(
                     modifier = Modifier
@@ -386,6 +402,93 @@ fun SettingsScreen(
             Spacer(Modifier.height(Dimens.section))
         }
     }
+
+    if (showCustomDays) {
+        var days by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showCustomDays = false },
+            title = { Text("Remind me before") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd)) {
+                    Text(
+                        "How many days before the deadline? 0 reminds on the day itself.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = days,
+                        onValueChange = { days = it.filter(Char::isDigit).take(3) },
+                        label = { Text("Days") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = MaterialTheme.shapes.medium,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        days.toIntOrNull()?.let(viewModel::addReminderOffset)
+                        showCustomDays = false
+                    },
+                ) { Text("Add") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCustomDays = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (showTime) {
+        val timeState = rememberTimePickerState(
+            initialHour = settings.reminderHour,
+            initialMinute = settings.reminderMinute,
+            is24Hour = false,
+        )
+        Dialog(onDismissRequest = { showTime = false }) {
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                Column(
+                    modifier = Modifier.padding(Dimens.gutterXl),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.gutterLg),
+                ) {
+                    Text("Remind me at", style = MaterialTheme.typography.titleMedium)
+                    TimePicker(state = timeState)
+                    Text(
+                        "Reminders are delivered at this time on your device's own clock.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(onClick = { showTime = false }) { Text("Cancel") }
+                        TextButton(
+                            onClick = {
+                                viewModel.setReminderTime(timeState.hour, timeState.minute)
+                                showTime = false
+                            },
+                        ) { Text("Set") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "9:00 AM": the time a person reads, not an hour number. */
+private fun formatTime(hour: Int, minute: Int): String {
+    val displayHour = when {
+        hour == 0 -> 12
+        hour > 12 -> hour - 12
+        else -> hour
+    }
+    val suffix = if (hour >= 12) "PM" else "AM"
+    return "%d:%02d %s".format(displayHour, minute, suffix)
 }
 
 @Composable

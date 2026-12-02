@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,6 +43,7 @@ import com.receiptguard.ui.components.Avatar
 import com.receiptguard.ui.components.EmptyState
 import com.receiptguard.ui.components.ElevatedCard
 import com.receiptguard.ui.components.PillTone
+import com.receiptguard.ui.components.SelectablePill
 import com.receiptguard.ui.components.StatusPill
 import com.receiptguard.ui.components.initialsOf
 import com.receiptguard.ui.icons.AppIcons
@@ -193,21 +195,7 @@ private fun CategoryChips(
 
 @Composable
 private fun CategoryChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = PillShape,
-        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLowest,
-        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-        shadowElevation = if (selected) 0.dp else 1.dp,
-        modifier = Modifier.height(36.dp),
-    ) {
-        Box(
-            modifier = Modifier.padding(horizontal = Dimens.gutterLg),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(text = label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-        }
-    }
+    SelectablePill(label = label, selected = selected, onClick = onClick)
 }
 
 @Composable
@@ -219,10 +207,10 @@ private fun SortMenu(sort: PurchasesViewModel.Sort, onSort: (PurchasesViewModel.
             shape = PillShape,
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.height(36.dp),
+            modifier = Modifier.heightIn(min = 36.dp),
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = Dimens.gutterMd),
+                modifier = Modifier.padding(horizontal = Dimens.gutterMd, vertical = Dimens.gutterXs),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
             ) {
@@ -234,6 +222,9 @@ private fun SortMenu(sort: PurchasesViewModel.Sort, onSort: (PurchasesViewModel.
                         PurchasesViewModel.Sort.ExpiringSoon -> "Expiring soon"
                     },
                     style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

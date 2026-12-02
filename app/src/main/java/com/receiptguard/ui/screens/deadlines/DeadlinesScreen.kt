@@ -45,6 +45,7 @@ import com.receiptguard.ui.components.DateField
 import com.receiptguard.ui.components.EmptyState
 import com.receiptguard.ui.components.PillTone
 import com.receiptguard.ui.components.PrimaryButton
+import com.receiptguard.ui.components.SelectablePill
 import com.receiptguard.ui.components.StatusPill
 import com.receiptguard.ui.icons.AppIcons
 import com.receiptguard.ui.theme.Dimens
@@ -110,29 +111,11 @@ fun DeadlinesScreen(
             horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
         ) {
             DeadlinesViewModel.Filter.entries.forEach { option ->
-                val selected = state.filter == option
-                Surface(
+                SelectablePill(
+                    label = option.label,
+                    selected = state.filter == option,
                     onClick = { viewModel.setFilter(option) },
-                    shape = PillShape,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerLowest
-                    },
-                    contentColor = if (selected) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.height(36.dp),
-                ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = Dimens.gutterLg),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(option.label, style = MaterialTheme.typography.labelMedium)
-                    }
-                }
+                )
             }
         }
 

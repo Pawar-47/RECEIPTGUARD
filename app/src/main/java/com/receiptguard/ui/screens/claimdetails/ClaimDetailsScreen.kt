@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -41,6 +42,7 @@ import com.receiptguard.ui.components.InsetGroup
 import com.receiptguard.ui.components.PillTone
 import com.receiptguard.ui.components.PrimaryButton
 import com.receiptguard.ui.components.ScreenHeader
+import com.receiptguard.ui.components.SelectablePill
 import com.receiptguard.ui.components.StatusPill
 import com.receiptguard.ui.icons.AppIcons
 import com.receiptguard.ui.theme.Dimens
@@ -142,29 +144,11 @@ fun ClaimDetailsScreen(
                     horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
                 ) {
                     ClaimStatus.entries.forEach { status ->
-                        val selected = claim.status == status
-                        Surface(
+                        SelectablePill(
+                            label = status.label,
+                            selected = claim.status == status,
                             onClick = { viewModel.setStatus(status) },
-                            shape = PillShape,
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerLowest
-                            },
-                            contentColor = if (selected) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.height(36.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(horizontal = Dimens.gutterLg),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(status.label, style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
+                        )
                     }
                 }
             }
@@ -181,15 +165,20 @@ fun ClaimDetailsScreen(
                         shape = PillShape,
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         contentColor = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.height(34.dp),
+                        modifier = Modifier.heightIn(min = 36.dp),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = Dimens.gutterMd),
+                            modifier = Modifier.padding(horizontal = Dimens.gutterMd, vertical = Dimens.gutterXs),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
                         ) {
                             Icon(AppIcons.add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Text("Add", style = MaterialTheme.typography.labelMedium)
+                            Text(
+                                "Add",
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                         }
                     }
                 }
