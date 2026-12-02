@@ -59,7 +59,6 @@ import com.receiptguard.ui.theme.extended
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
-import java.time.LocalDate
 
 @Composable
 fun PurchaseDetailsScreen(
