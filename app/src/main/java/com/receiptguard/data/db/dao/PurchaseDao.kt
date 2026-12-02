@@ -54,6 +54,28 @@ interface PurchaseDao {
     @Query("SELECT * FROM purchases WHERE isArchived = 0 ORDER BY updatedAt DESC LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<PurchaseEntity>>
 
+    /**
+     * The list screen needs each purchase with its next return window, its furthest warranty
+     * end and how many claims are open. Done in one query so the list stays a single flow.
+     */
+    @Query(
+        """
+        SELECT p.*,
+            (SELECT MIN(d.dueDate) FROM deadlines d
+                WHERE d.purchaseId = p.id AND d.status = :activeStatus AND d.type = :returnType) AS nextReturnDue,
+            (SELECT MAX(w.endDate) FROM warranties w WHERE w.purchaseId = p.id) AS warrantyEnd,
+            (SELECT COUNT(*) FROM claims c WHERE c.purchaseId = p.id AND c.status IN (:openStatuses)) AS openClaims
+        FROM purchases p
+        WHERE p.isArchived = 0
+        ORDER BY p.purchaseDate DESC, p.id DESC
+        """,
+    )
+    fun observeSummaries(
+        activeStatus: String,
+        returnType: String,
+        openStatuses: List<String>,
+    ): Flow<List<com.receiptguard.data.db.model.PurchaseSummary>>
+
     @Insert
     suspend fun insert(purchase: PurchaseEntity): Long
 

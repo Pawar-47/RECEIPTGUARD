@@ -1,0 +1,16 @@
+package com.receiptguard.data.db.model
+
+import androidx.room.Embedded
+import com.receiptguard.data.db.entity.PurchaseEntity
+import java.time.LocalDate
+
+/**
+ * One row of the purchases list: the purchase plus the two dates people actually scan for
+ * (the next return window and the latest warranty end) and whether a claim is open.
+ */
+data class PurchaseSummary(
+    @Embedded val purchase: PurchaseEntity,
+    val nextReturnDue: LocalDate? = null,
+    val warrantyEnd: LocalDate? = null,
+    val openClaims: Int = 0,
+)

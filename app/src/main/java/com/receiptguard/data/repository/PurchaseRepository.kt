@@ -11,6 +11,8 @@ import com.receiptguard.data.db.entity.PurchaseEntity
 import com.receiptguard.data.db.entity.PurchaseItemEntity
 import com.receiptguard.data.db.entity.ReceiptDocumentEntity
 import com.receiptguard.domain.model.ActivityType
+import com.receiptguard.domain.model.DeadlineStatus
+import com.receiptguard.domain.model.DeadlineType
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -57,6 +59,13 @@ class PurchaseRepository @Inject constructor(
     }
 
     fun observePurchases(): Flow<List<PurchaseEntity>> = purchaseDao.observeActive()
+
+    fun observeSummaries(): Flow<List<com.receiptguard.data.db.model.PurchaseSummary>> =
+        purchaseDao.observeSummaries(
+            activeStatus = DeadlineStatus.ACTIVE.name,
+            returnType = DeadlineType.RETURN.name,
+            openStatuses = ProtectionRepository.OPEN_CLAIM_STATUSES.map { it.name },
+        )
 
     fun observeAll(): Flow<List<PurchaseEntity>> = purchaseDao.observeAll()
 
