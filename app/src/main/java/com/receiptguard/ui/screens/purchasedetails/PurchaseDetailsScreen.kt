@@ -34,8 +34,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.receiptguard.core.util.Dates
 import com.receiptguard.core.util.Money
+import com.receiptguard.ui.components.DateField
 import com.receiptguard.data.db.entity.ActivityEventEntity
 import com.receiptguard.domain.model.ClaimStatus
+import com.receiptguard.domain.model.WarrantyType
 import com.receiptguard.ui.components.Avatar
 import com.receiptguard.ui.components.ElevatedCard
 import com.receiptguard.ui.components.EmptyState
@@ -53,6 +55,7 @@ import com.receiptguard.ui.theme.MonoFamily
 import com.receiptguard.ui.theme.extended
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import java.time.LocalDate
 
 @Composable
 fun PurchaseDetailsScreen(
@@ -66,6 +69,7 @@ fun PurchaseDetailsScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
+    var showWarrantyDialog by remember { mutableStateOf(false) }
     val reportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/pdf"),
     ) { uri -> if (uri != null) viewModel.exportClaimReport(uri) }
@@ -178,6 +182,13 @@ fun PurchaseDetailsScreen(
                     reportLauncher.launch("receiptguard-$safeName-report.pdf")
                 },
                 icon = AppIcons.pdf,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            SecondaryButton(
+                label = "Add warranty coverage",
+                onClick = { showWarrantyDialog = true },
+                icon = AppIcons.verified,
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -395,6 +406,16 @@ fun PurchaseDetailsScreen(
         }
     }
 
+    if (showWarrantyDialog) {
+        AddWarrantyDialog(
+            onDismiss = { showWarrantyDialog = false },
+            onAdd = { type, provider, start, end ->
+                viewModel.addWarranty(type, provider, start, end)
+                showWarrantyDialog = false
+            },
+        )
+    }
+
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
@@ -415,6 +436,80 @@ fun PurchaseDetailsScreen(
             },
         )
     }
+}
+
+@Composable
+private fun AddWarrantyDialog(
+    onDismiss: () -> Unit,
+    onAdd: (WarrantyType, String, LocalDate, LocalDate?) -> Unit,
+) {
+    var type by remember { mutableStateOf(WarrantyType.MANUFACTURER) }
+    var provider by remember { mutableStateOf("") }
+    var start by remember { mutableStateOf<LocalDate?>(LocalDate.now()) }
+    var end by remember { mutableStateOf<LocalDate?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add warranty coverage") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
+                    WarrantyType.entries.forEach { option ->
+                        val selected = type == option
+                        Surface(
+                            onClick = { type = option },
+                            shape = com.receiptguard.ui.theme.PillShape,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            },
+                            contentColor = if (selected) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        ) {
+                            Text(
+                                option.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(
+                                    horizontal = Dimens.gutterMd,
+                                    vertical = Dimens.gutterSm,
+                                ),
+                            )
+                        }
+                    }
+                }
+                androidx.compose.material3.OutlinedTextField(
+                    value = provider,
+                    onValueChange = { provider = it },
+                    label = { Text("Provider") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                )
+                DateField(
+                    label = "Coverage starts",
+                    date = start,
+                    onDateChange = { start = it },
+                    clearable = false,
+                )
+                DateField(
+                    label = "Coverage ends",
+                    date = end,
+                    onDateChange = { end = it },
+                    clearable = true,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onAdd(type, provider, start ?: LocalDate.now(), end) },
+            ) { Text("Add cover") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 @Composable

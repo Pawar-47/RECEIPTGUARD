@@ -16,6 +16,8 @@ import com.receiptguard.data.db.entity.WarrantyEntity
 import com.receiptguard.data.repository.DeadlineRepository
 import com.receiptguard.data.repository.ProtectionRepository
 import com.receiptguard.data.repository.PurchaseRepository
+import com.receiptguard.domain.model.DeadlineType
+import com.receiptguard.domain.model.WarrantyType
 import com.receiptguard.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
@@ -116,15 +118,42 @@ class PurchaseDetailsViewModel @Inject constructor(
         viewModelScope.launch { protectionRepository.addNote(purchaseId, note) }
     }
 
-    fun delete(onDeleted: () -> Unit) {
+    /**
+     * Adds one more independent coverage period. Each warranty is its own record, so a product
+     * can carry manufacturer, seller and extended cover at the same time.
+     */
+    fun addWarranty(
+        type: WarrantyType,
+        provider: String,
+        startDate: LocalDate,
+        endDate: LocalDate?,
+    ) {
         viewModelScope.launch {
+            protectionRepository.addWarranty(
+                purchaseId = purchaseId,
+                type = type,
+                provider = provider,
+                startDate = startDate,
+                endDate = endDate,
+                partsCovered = true,
+                labourCovered = true,
+                terms = "",
+                serialNumber = state.value.purchase?.serialNumber.orEmpty(),
+                notes = "",
+            )
+            if (endDate != null) {
+                deadlineRepository.create(purchaseId, DeadlineType.WARRANTY, endDate)
+            }
+        }
+    }
+
+    fun delete(onDeleted: () -> Unit) {        viewModelScope.launch {
             purchaseRepository.delete(purchaseId)
             onDeleted()
         }
     }
 
-    fun exportClaimReport(uri: Uri) {
-        viewModelScope.launch {
+    fun exportClaimReport(uri: Uri) {        viewModelScope.launch {
             when (val result = exportManager.exportClaimReport(uri, purchaseId)) {
                 is ExportResult.Success -> Unit
                 is ExportResult.Failure -> Unit
