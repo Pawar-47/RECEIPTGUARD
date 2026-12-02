@@ -229,4 +229,4 @@ private fun PlanCard(plan: ProPlan, enabled: Boolean, onBuy: () -> Unit) {
     }
 }
 
-private fun Context.findActivityUnused(): Activity? = com.receiptguard.core.util.findActivity()
+// Activity lookup for the Pro screen lives in core/util/ContextExtensions.kt.
