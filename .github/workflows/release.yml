@@ -97,6 +97,16 @@ jobs:
           echo "----- tail of release.log -----"
           tail -n 40 release.log
           echo "===== end diagnostics (exit $status) ====="
+          if [ "$status" -ne 0 ]; then
+            {
+              echo "### The release build failed"
+              echo ""
+              echo '```'
+              grep -A8 "What went wrong" release.log | head -20
+              grep -E "^e: |^ERROR|^Error|Could not|Cannot|No such|Unresolved" release.log | head -20
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           exit $status
 
       - name: Upload the APK and the bundle
