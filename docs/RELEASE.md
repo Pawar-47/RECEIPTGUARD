@@ -66,21 +66,23 @@ it the bundle simply stays in the run's artifacts.
 
 ## Cutting a release
 
-1. Bump `receiptguard.versionName` if the tag is not the version (the workflow uses the tag).
-2. Let CI on `main` pass: it builds the debug app, runs the unit tests, and builds the release
-   APK and AAB unsigned, which proves minification and the keep rules.
-3. Tag and push:
+Nothing has to be tagged by hand: the workflow creates the tag and the release from the
+version it builds.
 
-   ```bash
-   git tag -a v1.0.0 -m "ReceiptGuard 1.0.0"
-   git push origin v1.0.0
-   ```
+1. Bump `receiptguard.versionName` in `gradle.properties` (and leave `versionCode`, which the
+   workflow takes from its run number).
+2. Merge to `main`. The Release workflow then:
+   - sees that no `v<version>` release exists yet and builds it,
+   - builds `assembleRelease bundleRelease` with that version,
+   - uploads `receiptguard-<version>` (APK and AAB) to the run,
+   - publishes the GitHub release `v<version>` with the artifacts and generated notes,
+     creating the tag itself,
+   - uploads the bundle to Play as a **draft** on the `production` track when a service account
+     is configured.
 
-4. The Release workflow then:
-   - builds `assembleRelease bundleRelease` with the tag's version,
-   - uploads `receiptguard-release` (APK and AAB) to the run,
-   - publishes a GitHub release with the artifacts attached and generated notes,
-   - uploads the bundle to Play as a **draft** on the `production` track.
+Every later push to `main` with the same version builds nothing, because the release already
+exists; a `v*` tag releases its version directly, and both paths can be re-run by hand from the
+Actions tab.
 
 ## Before the first Play upload
 

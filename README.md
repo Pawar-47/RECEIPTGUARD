@@ -141,14 +141,18 @@ Locally, with a JDK 17 and the Android SDK installed:
 
 ## Releasing
 
-`v*` tags build, sign and publish the release in the same repository
-(`.github/workflows/release.yml`): the APK and AAB become a GitHub release, and the AAB is
-uploaded to Play as a draft when a service account is configured. Without a signing key the
-artifacts are still built, unsigned.
+The Releases page fills from this repository: a push to `main` publishes the version in
+`receiptguard.versionName` (in `gradle.properties`) once, and every later push leaves it alone;
+a `v*` tag publishes that version too. The workflow creates the tag and the release itself, so
+publishing needs no tag on your machine — bump the version to release the next one.
+
+The release carries the APK and the AAB and generates its notes, and the AAB is uploaded to Play
+as a draft when a service account is configured. Without a signing key the artifacts are still
+built, unsigned.
 
 The release key lives outside the repository; `keystore.properties` and `*.jks` are git-ignored.
-See [docs/RELEASE.md](docs/RELEASE.md) for the signing setup, the repository secrets, the tag
-steps and the Play Console checklist.
+See [docs/RELEASE.md](docs/RELEASE.md) for the signing setup, the repository secrets, the version
+bump and the Play Console checklist.
 
 
 ## Google Play setup for Pro
