@@ -59,6 +59,7 @@ import com.receiptguard.ui.theme.extended
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
+import java.time.LocalDate
 
 @Composable
 fun PurchaseDetailsScreen(
@@ -73,6 +74,9 @@ fun PurchaseDetailsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val filesDir = androidx.compose.ui.platform.LocalContext.current.filesDir
     var confirmDelete by remember { mutableStateOf(false) }
+    var editingDeadline by remember {
+        mutableStateOf<PurchaseDetailsViewModel.DeadlineRow?>(null)
+    }
     var showWarrantyDialog by remember { mutableStateOf(false) }
     val reportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/pdf"),
@@ -281,32 +285,50 @@ fun PurchaseDetailsScreen(
                                     modifier = Modifier.padding(start = Dimens.gutterLg),
                                 )
                             }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(Dimens.gutterLg),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
+                            // Each deadline is its own record: tapping it changes that date alone.
+                            Surface(
+                                onClick = { editingDeadline = row },
+                                color = androidx.compose.ui.graphics.Color.Transparent,
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(row.deadline.type.label, style = MaterialTheme.typography.titleSmall)
-                                    Text(
-                                        Dates.format(row.deadline.dueDate),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(Dimens.gutterLg),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = state.items
+                                                .firstOrNull { it.id == row.deadline.purchaseItemId }
+                                                ?.name
+                                                ?: row.deadline.type.label,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = listOf(
+                                                row.deadline.type.label,
+                                                Dates.format(row.deadline.dueDate),
+                                            ).joinToString(" · "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    StatusPill(
+                                        text = Dates.countdown(row.deadline.dueDate),
+                                        tone = deadlineTone(row.days),
                                     )
-                                }
-                                StatusPill(
-                                    text = Dates.countdown(row.deadline.dueDate),
-                                    tone = deadlineTone(row.days),
-                                )
-                                IconButton(onClick = { viewModel.markDeadlineHandled(row.deadline.id) }) {
-                                    Icon(
-                                        AppIcons.check,
-                                        contentDescription = "Mark handled",
-                                        tint = MaterialTheme.extended.success,
-                                        modifier = Modifier.size(18.dp),
-                                    )
+                                    IconButton(onClick = { viewModel.markDeadlineHandled(row.deadline.id) }) {
+                                        Icon(
+                                            AppIcons.check,
+                                            contentDescription = "Mark handled",
+                                            tint = MaterialTheme.extended.success,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -532,6 +554,45 @@ fun PurchaseDetailsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    // One product's deadline, changed on its own: nothing else on the receipt moves.
+    val editing = editingDeadline
+    if (editing != null) {
+        var date by remember(editing.deadline.id) {
+            mutableStateOf<LocalDate?>(editing.deadline.dueDate)
+        }
+        AlertDialog(
+            onDismissRequest = { editingDeadline = null },
+            title = { Text("Change this date") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd)) {
+                    Text(
+                        text = "This date belongs to one product on the receipt. Changing it " +
+                            "never moves another product's date.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    DateField(
+                        label = editing.deadline.type.label,
+                        date = date,
+                        onDateChange = { date = it },
+                        clearable = false,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        date?.let { viewModel.setDeadlineDate(editing.deadline.id, it) }
+                        editingDeadline = null
+                    },
+                ) { Text("Save date") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingDeadline = null }) { Text("Cancel") }
             },
         )
     }

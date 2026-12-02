@@ -117,6 +117,17 @@ class PurchaseDetailsViewModel @Inject constructor(
         viewModelScope.launch { deadlineRepository.markHandled(deadlineId) }
     }
 
+    /**
+     * Moves one deadline's date. A deadline that names a product changes alone, so a new
+     * return window for one product never moves the warranty of another.
+     */
+    fun setDeadlineDate(deadlineId: Long, dueDate: LocalDate) {
+        viewModelScope.launch {
+            val deadline = deadlineRepository.get(deadlineId) ?: return@launch
+            deadlineRepository.update(deadline.copy(dueDate = dueDate))
+        }
+    }
+
     fun archive(archived: Boolean) {
         viewModelScope.launch { purchaseRepository.setArchived(purchaseId, archived) }
     }
