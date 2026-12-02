@@ -89,6 +89,8 @@ class PurchaseRepository @Inject constructor(
 
     suspend fun getPurchase(id: Long): PurchaseEntity? = purchaseDao.getById(id)
 
+    suspend fun count(): Int = purchaseDao.count()
+
     suspend fun getDraft(id: Long): Draft = database.withTransaction {
         val purchase = purchaseDao.getById(id) ?: return@withTransaction Draft()
         val items = purchaseDao.observeItems(id).first()

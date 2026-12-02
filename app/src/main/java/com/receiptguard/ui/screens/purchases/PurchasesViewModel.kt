@@ -101,10 +101,10 @@ class PurchasesViewModel @Inject constructor(
             Sort.ExpiringSoon -> {
                 val today = LocalDate.now(clock)
                 filtered.sortedWith(
-                    compareBy({ row ->
+                    compareBy<PurchaseSummary> { row ->
                         val due = row.nextReturnDue
                         if (due == null || due.isBefore(today)) Long.MAX_VALUE else due.toEpochDay()
-                    }, { -row.purchase.purchaseDate.toEpochDay() }),
+                    }.thenByDescending { it.purchase.purchaseDate },
                 )
             }
         }

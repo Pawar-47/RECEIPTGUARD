@@ -83,6 +83,35 @@ class ReminderEngine @Inject constructor(
         cancelExisting(deadlineId)
     }
 
+    /** One extra reminder on a later day, without touching the deadline's normal schedule. */
+    suspend fun snooze(deadlineId: Long, days: Long) {
+        val deadline = deadlineDao.getById(deadlineId) ?: return
+        val settings = settingsRepository.current()
+        val now = Instant.now(clock)
+        val at = java.time.LocalDate.now(clock)
+            .plusDays(days)
+            .atTime(settings.reminderHour, settings.reminderMinute)
+            .atZone(clock.zone)
+            .toInstant()
+        val purchaseTitle = purchaseDao.getById(deadline.purchaseId)?.title ?: "Purchase"
+        val id = deadlineDao.insertReminder(
+            ReminderEntity(
+                deadlineId = deadlineId,
+                triggerAt = at,
+                offsetDays = null,
+                state = ReminderState.SCHEDULED,
+                createdAt = now,
+            ),
+        )
+        alarmScheduler.schedule(
+            reminderId = id,
+            triggerAt = at,
+            title = titleFor(deadline.type),
+            body = bodyFor(deadline.type, purchaseTitle, deadline.dueDate),
+            deadlineId = deadlineId,
+        )
+    }
+
     /** Reconciles every active deadline. Used at boot, after updates and by the daily worker. */
     suspend fun syncAll() {
         deadlineDao.getAll().forEach { deadline ->

@@ -86,6 +86,8 @@ class DeadlineRepository @Inject constructor(
         deadlineDao.delete(deadline)
     }
 
+    suspend fun snooze(deadlineId: Long, days: Long) = reminderEngine.snooze(deadlineId, days)
+
     /** Rebuilds every alarm. Called after a reboot, an app update or a settings change. */
     suspend fun rescheduleAll() = reminderEngine.syncAll()
 
