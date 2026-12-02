@@ -49,6 +49,7 @@ import com.receiptguard.ui.components.RoundIconButton
 import com.receiptguard.ui.components.ScreenHeader
 import com.receiptguard.ui.components.SecondaryButton
 import com.receiptguard.ui.components.StatusPill
+import com.receiptguard.ui.components.deadlineTone
 import com.receiptguard.ui.components.initialsOf
 import com.receiptguard.ui.icons.AppIcons
 import com.receiptguard.ui.theme.CardShape
@@ -297,11 +298,7 @@ fun PurchaseDetailsScreen(
                                 }
                                 StatusPill(
                                     text = Dates.countdown(row.deadline.dueDate),
-                                    tone = when {
-                                        row.days < 0 -> PillTone.Urgent
-                                        row.days <= 7 -> PillTone.Warning
-                                        else -> PillTone.Neutral
-                                    },
+                                    tone = deadlineTone(row.days),
                                 )
                                 IconButton(onClick = { viewModel.markDeadlineHandled(row.deadline.id) }) {
                                     Icon(

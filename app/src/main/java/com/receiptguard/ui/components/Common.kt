@@ -38,7 +38,21 @@ import com.receiptguard.ui.theme.PillShape
 import com.receiptguard.ui.theme.extended
 import com.receiptguard.ui.theme.DollarAmountStyle
 
-enum class PillTone { Success, Warning, Urgent, Neutral, Accent }
+enum class PillTone { Success, Warning, Attention, Urgent, Expired, Neutral, Accent }
+
+/**
+ * How much time a deadline has left, in five steps: plenty is soft green, moderate soft
+ * amber, limited soft orange, very little a soft red, and a deadline that has passed a
+ * restrained solid red. Return and warranty deadlines are read independently, so a product
+ * can have a week left to return it and a year of warranty either way.
+ */
+fun deadlineTone(daysLeft: Long): PillTone = when {
+    daysLeft < 0 -> PillTone.Expired
+    daysLeft <= 7 -> PillTone.Urgent
+    daysLeft <= 14 -> PillTone.Attention
+    daysLeft <= 60 -> PillTone.Warning
+    else -> PillTone.Success
+}
 
 /**
  * A status chip. Every tone carries an icon and a word, so urgency never depends on
@@ -66,9 +80,18 @@ fun StatusPill(
             container = extended.warningContainer
             content = extended.onWarningContainer
         }
+        PillTone.Attention -> {
+            container = extended.attentionContainer
+            content = extended.onAttentionContainer
+        }
         PillTone.Urgent -> {
             container = extended.urgentContainer
             content = extended.onUrgentContainer
+        }
+        // Passed: the only filled red, so a closed deadline is unmistakable and still quiet.
+        PillTone.Expired -> {
+            container = scheme.error
+            content = scheme.onError
         }
         PillTone.Accent -> {
             container = scheme.primary

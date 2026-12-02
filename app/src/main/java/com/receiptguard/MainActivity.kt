@@ -29,6 +29,7 @@ import com.receiptguard.ui.components.AddPurchasePill
 import com.receiptguard.ui.components.AppBottomBar
 import com.receiptguard.ui.navigation.ReceiptGuardNavHost
 import com.receiptguard.ui.navigation.Routes
+import com.receiptguard.ui.screens.deadlines.DeadlineFilterRequest
 import com.receiptguard.ui.screens.lock.AppLockScreen
 import com.receiptguard.ui.theme.ReceiptGuardTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -38,6 +39,7 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
 
     @Inject lateinit var appLockSession: AppLockSession
+    @Inject lateinit var deadlineFilterRequest: DeadlineFilterRequest
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -60,10 +62,26 @@ class MainActivity : ComponentActivity() {
 
             ReceiptGuardTheme(darkTheme = dark) {
                 if (state.ready) {
-                    if (state.settings.appLockEnabled && !unlocked) {
-                        AppLockScreen(onUnlocked = appLockSession::unlock)
-                    } else {
-                        ReceiptGuardShell(startOnboarding = !state.settings.onboardingComplete)
+                    Box(Modifier.fillMaxSize()) {
+                        // The shell stays composed under the lock, so a captured receipt, a
+                        // filled-in form and a save in flight all survive the prompt.
+                        ReceiptGuardShell(
+                            startOnboarding = !state.settings.onboardingComplete,
+                            onOpenDeadlines = deadlineFilterRequest::set,
+                        )
+                        if (state.settings.appLockEnabled && !unlocked) {
+                            // Opaque and clickable: nothing underneath can be seen or tapped.
+                            Surface(
+                                onClick = {},
+                                color = MaterialTheme.colorScheme.background,
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                AppLockScreen(
+                                    onUnlocked = appLockSession::unlock,
+                                    session = appLockSession,
+                                )
+                            }
+                        }
                     }
                 } else {
                     Surface(
@@ -79,7 +97,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ReceiptGuardShell(startOnboarding: Boolean) {
+private fun ReceiptGuardShell(
+    startOnboarding: Boolean,
+    onOpenDeadlines: (String?) -> Unit,
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -109,6 +130,7 @@ private fun ReceiptGuardShell(startOnboarding: Boolean) {
         ReceiptGuardNavHost(
             navController = navController,
             startOnboarding = startOnboarding,
+            onOpenDeadlines = onOpenDeadlines,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),

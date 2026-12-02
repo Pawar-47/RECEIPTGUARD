@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 class DeadlinesViewModel @Inject constructor(
     private val deadlineRepository: DeadlineRepository,
     purchaseRepository: PurchaseRepository,
+    filterRequest: DeadlineFilterRequest,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -54,7 +55,12 @@ class DeadlinesViewModel @Inject constructor(
         val sheetOpen: Boolean = false,
     )
 
-    private val filter = MutableStateFlow(Filter.All)
+    private val filter = MutableStateFlow(
+        // Home opens this screen on the list its tile named; a plain visit shows all of them.
+        filterRequest.take()?.let { requested ->
+            Filter.entries.firstOrNull { it.name.equals(requested, ignoreCase = true) }
+        } ?: Filter.All,
+    )
     private val sheetOpen = MutableStateFlow(false)
 
     private val data = combine(

@@ -12,6 +12,7 @@ import com.receiptguard.data.repository.PurchaseRepository
 import com.receiptguard.data.repository.SettingsRepository
 import com.receiptguard.domain.model.DeadlineType
 import com.receiptguard.domain.model.WarrantyType
+import com.receiptguard.domain.security.AppLockSession
 import com.receiptguard.scanner.ReceiptFileStore
 import com.receiptguard.scanner.ScanSession
 import com.receiptguard.ui.navigation.Routes
@@ -34,6 +35,7 @@ class PurchaseFormViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val scanSession: ScanSession,
     private val fileStore: ReceiptFileStore,
+    private val appLockSession: AppLockSession,
     savedStateHandle: SavedStateHandle,
     private val clock: Clock,
 ) : ViewModel() {
@@ -66,6 +68,9 @@ class PurchaseFormViewModel @Inject constructor(
         val items: List<ItemRow> = emptyList(),
         val ocrText: String = "",
         val categories: List<CategoryEntity> = emptyList(),
+        /** A receipt already in the vault that this one looks like, if any. */
+        val duplicateOfId: Long? = null,
+        val duplicateTitle: String? = null,
         val error: String? = null,
         val savedId: Long? = null,
         val saving: Boolean = false,
@@ -169,6 +174,30 @@ class PurchaseFormViewModel @Inject constructor(
         current.copy(items = current.items.filterNot { it.key == key })
     }
 
+    /** True once the user said to keep this one although it is already in the vault. */
+    private var keepDuplicate = false
+
+    /**
+     * Saves once the vault is unlocked. The form stays composed under the lock screen, and a
+     * press that arrives just as it locks is run when it unlocks, so a filled-in receipt that
+     * was captured before the lock is never lost.
+     */
+    fun requestSave() {
+        appLockSession.runWhenUnlocked { save() }
+    }
+
+    /** Saves a receipt that looks like one already in the vault, because the user said so. */
+    fun saveDuplicateAnyway() {
+        keepDuplicate = true
+        update { it.copy(duplicateOfId = null, duplicateTitle = null) }
+        requestSave()
+    }
+
+    /** Keeps the form as it is, so what made it look like a duplicate can be changed. */
+    fun dismissDuplicate() {
+        update { it.copy(duplicateOfId = null, duplicateTitle = null) }
+    }
+
     fun save() {
         val current = _state.value
         if (current.saving || current.savedId != null) return
@@ -186,8 +215,27 @@ class PurchaseFormViewModel @Inject constructor(
                 }
         }
 
-        update { it.copy(saving = true, error = null) }
+        update { it.copy(error = null) }
         viewModelScope.launch {
+            // A receipt saved twice stays one record. The shop, the day, the amount and the
+            // printed reference are compared — never the file, and never the product names
+            // alone — so a receipt read again is offered however it was photographed.
+            if (!current.isEditing && !keepDuplicate) {
+                val same = purchaseRepository.findSameReceipt(
+                    merchantName = current.merchant,
+                    orderNumber = current.orderNumber,
+                    purchaseDate = current.purchaseDate,
+                    totalMinor = amountMinor,
+                )
+                if (same != null && same.id != current.purchaseId) {
+                    update {
+                        it.copy(duplicateOfId = same.id, duplicateTitle = same.title, error = null)
+                    }
+                    return@launch
+                }
+            }
+
+            update { it.copy(saving = true, error = null) }
             val settings = settingsRepository.current()
             if (!current.isEditing && !settings.proEntitled &&
                 purchaseRepository.count() >= FREE_PURCHASE_LIMIT
@@ -256,6 +304,7 @@ class PurchaseFormViewModel @Inject constructor(
             }
             if (scanned.isNotEmpty()) scanSession.clear()
 
+            keepDuplicate = false
             update { it.copy(saving = false, savedId = id) }
         }
     }

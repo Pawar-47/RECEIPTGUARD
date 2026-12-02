@@ -86,41 +86,68 @@ class BillingManager @Inject constructor(
 
     fun refresh() {
         _state.value = BillingState.Loading
-        connect {
-            scope.launch {
-                val details = queryAllProducts()
-                cachedDetails = details
-                val entitled = settingsRepository.current().proEntitled || restoreEntitlement()
-                _state.value = if (details.isEmpty()) {
-                    BillingState.Unavailable(
-                        "No Pro plans are published for this app yet. Everything you have saved keeps working.",
-                    )
-                } else {
-                    BillingState.Ready(plansFrom(details), entitled)
+        // Pro is not open yet, so nothing here may throw: an unavailable Play Store, a
+        // device without it, or a missing product is a message rather than a crash.
+        runCatching {
+            connect {
+                scope.launch {
+                    val details = runCatching { queryAllProducts() }.getOrDefault(emptyList())
+                    cachedDetails = details
+                    val entitled = settingsRepository.current().proEntitled ||
+                        runCatching { restoreEntitlement() }.getOrDefault(false)
+                    _state.value = if (details.isEmpty()) {
+                        BillingState.Unavailable(
+                            "Pro is not open yet. Everything you have saved keeps working.",
+                        )
+                    } else {
+                        BillingState.Ready(plansFrom(details), entitled)
+                    }
                 }
             }
+        }.onFailure {
+            _state.value = BillingState.Unavailable(
+                "Pro is not open yet. Everything you have saved keeps working.",
+            )
         }
     }
 
     fun purchase(activity: Activity, productId: String) {
-        val details = cachedDetails.firstOrNull { it.productId == productId } ?: return
-        val builder = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(details)
-        details.subscriptionOfferDetails?.firstOrNull()?.offerToken?.let { builder.setOfferToken(it) }
-        val params = BillingFlowParams.newBuilder()
-            .setProductDetailsParamsList(listOf(builder.build()))
-            .build()
-        billingClient().launchBillingFlow(activity, params)
+        val details = cachedDetails.firstOrNull { it.productId == productId }
+        if (details == null) {
+            _state.value = BillingState.Unavailable(
+                "Pro is not open yet, so nothing can be bought. Your records stay as they are.",
+            )
+            return
+        }
+        runCatching {
+            val builder = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(details)
+            details.subscriptionOfferDetails?.firstOrNull()?.offerToken?.let { builder.setOfferToken(it) }
+            val params = BillingFlowParams.newBuilder()
+                .setProductDetailsParamsList(listOf(builder.build()))
+                .build()
+            billingClient().launchBillingFlow(activity, params)
+        }.onFailure {
+            _state.value = BillingState.Unavailable(
+                "The Play Store could not open the plan. Nothing was charged.",
+            )
+        }
     }
 
     fun restore() {
-        connect {
-            scope.launch {
-                val entitled = restoreEntitlement()
-                val current = _state.value
-                if (current is BillingState.Ready) {
-                    _state.value = current.copy(entitled = entitled)
+        runCatching {
+            connect {
+                scope.launch {
+                    val entitled = runCatching { restoreEntitlement() }.getOrDefault(false)
+                    val current = _state.value
+                    if (current is BillingState.Ready) {
+                        _state.value = current.copy(entitled = entitled)
+                    }
                 }
             }
+        }.onFailure {
+            _state.value = BillingState.Unavailable(
+                "The Play Store could not be reached. Nothing was restored.",
+            )
         }
     }
 

@@ -29,6 +29,7 @@ import com.receiptguard.ui.components.IconBubble
 import com.receiptguard.ui.components.PillTone
 import com.receiptguard.ui.components.ScreenHeader
 import com.receiptguard.ui.components.StatusPill
+import com.receiptguard.ui.components.deadlineTone
 import com.receiptguard.ui.icons.AppIcons
 import com.receiptguard.ui.theme.Dimens
 import com.receiptguard.ui.theme.extended
@@ -97,10 +98,13 @@ fun WarrantyDetailsScreen(
                             end.isBefore(java.time.LocalDate.now()) -> "Expired"
                             else -> Dates.countdown(end)
                         },
-                        tone = when {
-                            end == null -> PillTone.Neutral
-                            end.isBefore(java.time.LocalDate.now()) -> PillTone.Urgent
-                            else -> PillTone.Success
+                        tone = if (end == null) {
+                            PillTone.Neutral
+                        } else {
+                            deadlineTone(java.time.temporal.ChronoUnit.DAYS.between(
+                                java.time.LocalDate.now(),
+                                end,
+                            ))
                         },
                         icon = AppIcons.schedule,
                     )

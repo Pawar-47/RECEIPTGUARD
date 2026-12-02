@@ -36,9 +36,9 @@ import com.receiptguard.core.util.Money
 import com.receiptguard.data.db.entity.PurchaseEntity
 import com.receiptguard.domain.model.DeadlineType
 import com.receiptguard.ui.components.EmptyState
-import com.receiptguard.ui.components.PillTone
 import com.receiptguard.ui.components.RoundIconButton
 import com.receiptguard.ui.components.StatusPill
+import com.receiptguard.ui.components.deadlineTone
 import com.receiptguard.ui.components.initialsOf
 import com.receiptguard.ui.icons.AppIcons
 import com.receiptguard.ui.theme.Dimens
@@ -49,7 +49,7 @@ fun HomeScreen(
     onAddPurchase: () -> Unit,
     onOpenPurchase: (Long) -> Unit,
     onOpenPurchases: () -> Unit,
-    onOpenDeadlines: () -> Unit,
+    onOpenDeadlines: (String?) -> Unit,
     onOpenClaims: () -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
@@ -82,17 +82,22 @@ fun HomeScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(Dimens.gutterXl),
             ) {
+                // Every part of the summary is its own way in: the value opens the vault and
+                // each count opens the screen that holds those records.
                 ProtectedValueCard(
                     state = state,
                     latest = latest,
                     onOpenLatest = { latest?.let { onOpenPurchase(it.id) } },
+                    onOpenValue = onOpenPurchases,
+                    onOpenDeadlines = onOpenDeadlines,
+                    onOpenClaims = onOpenClaims,
                 )
 
                 NeedsAttention(
                     items = state.attention,
                     count = state.attentionCount,
                     onOpenPurchase = onOpenPurchase,
-                    onOpenAll = onOpenDeadlines,
+                    onOpenAll = { onOpenDeadlines(null) },
                 )
 
                 RecentPurchases(
@@ -183,8 +188,11 @@ private fun ProtectedValueCard(
     state: HomeViewModel.UiState,
     latest: PurchaseEntity?,
     onOpenLatest: () -> Unit,
+    onOpenValue: () -> Unit,
+    onOpenDeadlines: (String?) -> Unit,
+    onOpenClaims: () -> Unit,
 ) {
-    CardShell {
+    CardShell(onClick = onOpenValue) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -229,6 +237,7 @@ private fun ProtectedValueCard(
                     icon = AppIcons.purchases,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
+                    onClick = onOpenValue,
                 )
                 MetricTile(
                     value = "${state.warrantyCount}",
@@ -236,6 +245,7 @@ private fun ProtectedValueCard(
                     icon = AppIcons.verified,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
+                    onClick = { onOpenDeadlines("WARRANTIES") },
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
@@ -245,6 +255,7 @@ private fun ProtectedValueCard(
                     icon = AppIcons.deadlines,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
+                    onClick = { onOpenDeadlines("RETURNS") },
                 )
                 MetricTile(
                     value = "${state.openClaimCount}",
@@ -252,6 +263,7 @@ private fun ProtectedValueCard(
                     icon = AppIcons.claims,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
+                    onClick = onOpenClaims,
                 )
             }
         }
@@ -266,13 +278,9 @@ private fun MetricTile(
     icon: ImageVector,
     tint: Color,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-    ) {
+    val body: @Composable () -> Unit = {
         Column(
             modifier = Modifier.padding(horizontal = Dimens.gutterMd, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
@@ -293,6 +301,22 @@ private fun MetricTile(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            modifier = modifier,
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) { body() }
+    } else {
+        Surface(
+            modifier = modifier,
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) { body() }
     }
 }
 
@@ -383,24 +407,26 @@ private fun AttentionCard(item: HomeViewModel.AttentionItem, onClick: () -> Unit
             modifier = Modifier.padding(Dimens.gutterLg),
             verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
         ) {
-            // The product, then where and when it was bought: the countdowns live in the rows
-            // below, so nothing repeats a deadline in the header.
+            // The store is the title, because this card is one receipt: its products are
+            // listed underneath and the dates below belong to the receipt they were read from.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
                 verticalAlignment = Alignment.Top,
             ) {
-                InitialsTile(initials = initialsOf(item.title), seed = item.title)
+                InitialsTile(
+                    initials = initialsOf(item.merchant.ifBlank { item.title }),
+                    seed = item.merchant.ifBlank { item.title },
+                )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = item.title,
+                        text = item.merchant.ifBlank { item.title },
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = listOf(
-                            item.merchant,
                             Dates.format(item.purchaseDate),
                             item.reference.takeIf { it.isNotBlank() }?.let { "#$it" }.orEmpty(),
                         ).filter { it.isNotBlank() }.joinToString(" · "),
@@ -412,44 +438,35 @@ private fun AttentionCard(item: HomeViewModel.AttentionItem, onClick: () -> Unit
                 }
             }
 
-            // A receipt with more than one product says so here: the products stay one purchase,
-            // and each line keeps the price printed for it.
-            if (item.products.size > 1) {
+            // One receipt, one transaction: its products are named here without their prices
+            // and without the total, because this section is about what closes, not what it cost.
+            if (item.products.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
                     Text(
-                        text = "${item.products.size} products on this receipt",
+                        text = if (item.products.size == 1) {
+                            "On this receipt"
+                        } else {
+                            "${item.products.size} products on this receipt"
+                        },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    item.products.take(3).forEach { product ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = if (product.quantity > 1.0) {
-                                    "${product.quantity.toInt()} × ${product.name}"
-                                } else {
-                                    product.name
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(Modifier.width(Dimens.gutterMd))
-                            Text(
-                                text = Money.format(product.totalMinor, item.currencyCode),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    if (item.products.size > 3) {
+                    item.products.take(4).forEach { product ->
                         Text(
-                            text = "+${item.products.size - 3} more on this receipt",
+                            text = if (product.quantity > 1.0) {
+                                "${quantityText(product.quantity)} × ${product.name}"
+                            } else {
+                                product.name
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (item.products.size > 4) {
+                        Text(
+                            text = "+${item.products.size - 4} more on this receipt",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -492,7 +509,11 @@ private fun AttentionCard(item: HomeViewModel.AttentionItem, onClick: () -> Unit
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Total ${Money.format(item.amountMinor, item.currencyCode)}",
+                    text = if (item.alerts.size == 1) {
+                        "1 deadline on this receipt"
+                    } else {
+                        "${item.alerts.size} deadlines on this receipt"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -677,20 +698,36 @@ private fun RecentPurchaseRow(
 
 /** The white, outlined card that carries the home sections. */
 @Composable
-private fun CardShell(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp)),
-    ) {
+private fun CardShell(
+    onClick: (() -> Unit)? = null,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(20.dp)
+    val modifier = Modifier
+        .fillMaxWidth()
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+    val body: @Composable () -> Unit = {
         Column(
             modifier = Modifier.padding(Dimens.gutterLg),
             verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
             content = content,
         )
+    }
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            shape = shape,
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            modifier = modifier,
+        ) { body() }
+    } else {
+        Surface(
+            shape = shape,
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            modifier = modifier,
+        ) { body() }
     }
 }
 
@@ -740,12 +777,6 @@ private fun deadlineIcon(type: DeadlineType): ImageVector = when (type) {
     DeadlineType.CUSTOM -> AppIcons.calendar
 }
 
-/**
- * The only colour in the section: soft green while there is time, amber when it is close and
- * restrained red once it has passed. Every other label, icon and count stays neutral.
- */
-private fun deadlineTone(daysLeft: Long): PillTone = when {
-    daysLeft < 0 -> PillTone.Urgent
-    daysLeft <= 14 -> PillTone.Warning
-    else -> PillTone.Success
-}
+/** "1", "2", "1.5": a whole quantity carries no decimal point. */
+private fun quantityText(quantity: Double): String =
+    if (quantity % 1.0 == 0.0) quantity.toLong().toString() else quantity.toString()

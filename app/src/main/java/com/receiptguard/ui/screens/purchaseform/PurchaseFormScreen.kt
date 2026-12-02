@@ -37,18 +37,22 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.receiptguard.ui.components.CURRENCY_CHOICES
 import com.receiptguard.ui.components.DateField
 import com.receiptguard.ui.components.ElevatedCard
+import com.receiptguard.ui.components.IconBubble
 import com.receiptguard.ui.components.PillTone
 import com.receiptguard.ui.components.PrimaryButton
 import com.receiptguard.ui.components.ScreenHeader
+import com.receiptguard.ui.components.SecondaryButton
 import com.receiptguard.ui.components.StatusPill
 import com.receiptguard.ui.icons.AppIcons
 import com.receiptguard.ui.theme.Dimens
 import com.receiptguard.ui.theme.PillShape
+import com.receiptguard.ui.theme.extended
 
 @Composable
 fun PurchaseFormScreen(
     onBack: () -> Unit,
     onSaved: (Long) -> Unit,
+    onOpenPurchase: (Long) -> Unit,
     viewModel: PurchaseFormViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -256,9 +260,55 @@ fun PurchaseFormScreen(
                 }
             }
 
+            // Nothing has been saved yet: the same receipt may already be in the vault, and the
+            // three answers are the user's — open it, keep this one too, or change this one.
+            if (state.duplicateOfId != null) {
+                ElevatedCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.gutterLg)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconBubble(
+                                icon = AppIcons.verified,
+                                container = MaterialTheme.extended.warningContainer,
+                                content = MaterialTheme.extended.onWarningContainer,
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
+                                Text("Already in your vault", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    text = "This looks like \"${state.duplicateTitle.orEmpty()}\". " +
+                                        "Nothing new has been saved yet.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        PrimaryButton(
+                            label = "Open the saved receipt",
+                            onClick = { state.duplicateOfId?.let(onOpenPurchase) },
+                            icon = AppIcons.chevronRight,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                            SecondaryButton(
+                                label = "Save it anyway",
+                                onClick = viewModel::saveDuplicateAnyway,
+                                modifier = Modifier.weight(1f),
+                            )
+                            SecondaryButton(
+                                label = "Don't add it",
+                                onClick = viewModel::dismissDuplicate,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+
             PrimaryButton(
                 label = if (state.isEditing) "Save changes" else "Save purchase",
-                onClick = viewModel::save,
+                onClick = viewModel::requestSave,
                 modifier = Modifier.fillMaxWidth(),
                 icon = AppIcons.save,
                 enabled = !state.saving,

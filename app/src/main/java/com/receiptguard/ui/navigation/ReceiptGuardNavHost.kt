@@ -28,6 +28,7 @@ fun ReceiptGuardNavHost(
     navController: NavHostController,
     startOnboarding: Boolean,
     modifier: Modifier = Modifier,
+    onOpenDeadlines: (String?) -> Unit = {},
 ) {
     val openPurchase: (Long) -> Unit = { id -> navController.navigate(Routes.purchase(id)) }
     val openSettings: () -> Unit = { navController.navigate(Routes.SETTINGS) }
@@ -55,7 +56,7 @@ fun ReceiptGuardNavHost(
                 onOpenPurchases = {
                     navController.navigate(Routes.PURCHASES) { launchSingleTop = true }
                 },
-                onOpenDeadlines = { navController.navigate(Routes.DEADLINES) },
+                onOpenDeadlines = onOpenDeadlines,
                 onOpenClaims = { navController.navigate(Routes.CLAIMS) },
                 onOpenSettings = openSettings,
             )
@@ -131,6 +132,7 @@ fun ReceiptGuardNavHost(
                         popUpTo(Routes.HOME)
                     }
                 },
+                onOpenPurchase = openPurchase,
             )
         }
 

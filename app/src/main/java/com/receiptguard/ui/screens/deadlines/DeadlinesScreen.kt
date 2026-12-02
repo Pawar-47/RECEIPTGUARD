@@ -43,10 +43,10 @@ import com.receiptguard.data.db.entity.PurchaseEntity
 import com.receiptguard.domain.model.DeadlineType
 import com.receiptguard.ui.components.DateField
 import com.receiptguard.ui.components.EmptyState
-import com.receiptguard.ui.components.PillTone
 import com.receiptguard.ui.components.PrimaryButton
 import com.receiptguard.ui.components.SelectablePill
 import com.receiptguard.ui.components.StatusPill
+import com.receiptguard.ui.components.deadlineTone
 import com.receiptguard.ui.icons.AppIcons
 import com.receiptguard.ui.theme.Dimens
 import com.receiptguard.ui.theme.PillShape
@@ -179,12 +179,7 @@ private fun DeadlineRow(
     onClick: () -> Unit,
     onHandled: () -> Unit,
 ) {
-    val tone = when {
-        item.days < 0 -> PillTone.Urgent
-        item.days <= 3 -> PillTone.Warning
-        item.days <= 7 -> PillTone.Warning
-        else -> PillTone.Neutral
-    }
+    val tone = deadlineTone(item.days)
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),

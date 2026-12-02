@@ -98,10 +98,14 @@ fun ProScreen(
                 is BillingState.Unavailable -> {
                     ElevatedCard {
                         Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
-                            StatusPill(text = "Plans unavailable", tone = PillTone.Warning, icon = AppIcons.warning)
-                            Text(billing.message, style = MaterialTheme.typography.bodyMedium)
+                            StatusPill(text = "Coming soon", tone = PillTone.Neutral, icon = AppIcons.info)
                             Text(
-                                "The free plan still holds 30 purchases, reminders and search.",
+                                "ReceiptGuard Pro is not open yet. Nothing here can charge you, and " +
+                                    "everything you have already saved keeps working.",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                billing.message,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

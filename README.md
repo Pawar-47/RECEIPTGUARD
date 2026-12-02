@@ -95,35 +95,42 @@ com.receiptguard
   each with its own price, and the receipt keeps the transaction total: three products bought
   together are never three purchases in the counts or the protected value.
 - **The same receipt is saved once.** A photograph taken again or read again is matched on the
-  shop, the day, the amount and the printed reference, so a second scan offers the saved
-  purchase instead of adding a duplicate; its prompt has three actions — open the saved receipt,
-  save this one anyway, or don't add it — and saving can never be an accident.
-- **One concern, one card.** A purchase's return window and its warranty share one card and each
-  row names its own deadline and countdown, with the same neutral label and only the count coloured.
-- **The purchase summary is a grid.** The amount above four softly tinted tiles with their
-  own icons, so each count reads on a small phone and the card stays calm.
+  shop, the day, the amount and the printed reference — never on the file, never on product
+  names alone — and the check runs again the moment it is saved, so a receipt offers the saved
+  purchase however it reached the form; its prompt has three actions — open the saved receipt,
+  save this one anyway, or don't add it.
+- **One concern, one card.** A receipt's return window and its warranty share one card, named
+  after the store and listing every product it contains without their prices; each deadline keeps
+  its own date and countdown, and the receipt's total stays out of this section.
+- **The purchase summary is a dashboard.** The protected value opens the vault, "Purchases" opens
+  the purchases, "Return windows" and "Warranties" open the deadlines on that filter, and
+  "Open claims" opens claims: each tile is a tap target of its own.
 - **Return and warranty are counted apart.** Each deadline row carries its own deadline and
-  countdown, soft green while there is time, soft amber when close and restrained red once it
-  has passed — a product can be days from its return window with a year of cover left.
+  countdown, in five steps of time left — a product can be days from its return window with a
+  year of cover left.
 - **A purchase can be deleted.** The details screen deletes it from a red action in its header,
   after a confirmation that names what goes with it, and the cascading rows and stored receipts
   leave nothing orphaned.
 - **Pro lives in Settings.** The upgrade and its benefits are offered there only, never as a
-  banner on Home or in the purchase form.
+  banner on Home or in the purchase form. Pro is not open yet, so the screen says "Coming soon",
+  nothing can be charged, and no Play Store answer can crash the app.
 - **Search types straight into its own field.** The query and the cursor are the field's own
   state, so fast typing, editing in the middle and deleting never reorder characters.
 - **Reminders are chosen, not fixed.** Each interval is a chip ("30 days before", "On the day") with
   a custom number of days, and the delivery time is picked with a clock in the device's own time zone.
 - **The vault locks when you leave it.** App lock needs a device screen lock, stays on once enabled
-  without locking the settings screen mid-change, and asks for the credential on every return.
+  without locking the settings screen mid-change, and asks for the credential on every return. The
+  lock screen is drawn over the app, not in place of it, so a captured receipt, a filled-in form
+  and a save in flight all survive it, and a save pressed just before it runs when it unlocks.
 - **One pill component.** `StatusPill` and `SelectablePill` keep every chip centred, single-line and
   the same height, so a long label shortens with an ellipsis instead of breaking the chip.
 - **One purchase, one attention card.** A return window and a warranty for the same product
-  share one card; its products stay one receipt with their own prices and one total, and each
+  share one card; the receipt stays one purchase with its products named and no prices, and each
   alert keeps its own countdown — the card's header never repeats a date.
-- **Colour means status, not decoration.** Product names, counts, icons and dates stay neutral;
-  soft green, soft amber and restrained red appear only on the time left before a deadline, so an
-  ordinary label is never a coloured badge.
+- **Colour means status, not decoration.** Product names, counts, icons and dates stay neutral.
+  Time left is read in five steps — soft green for plenty, soft amber for moderate, soft orange
+  for limited, soft red for very little and a restrained red once a deadline has passed — and a
+  return window and a warranty are always counted apart.
 - **The purchase summary is the standard card.** An elevated surface with a tinted icon, the
   amount in the foreground and one line of counts: no gradient and no saturated block.
 - **Home reads like a vault.** A graphite shield beside "Protection", an "On this device" pill,
