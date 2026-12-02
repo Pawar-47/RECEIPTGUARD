@@ -12,6 +12,8 @@ import com.receiptguard.data.repository.PurchaseRepository
 import com.receiptguard.data.repository.SettingsRepository
 import com.receiptguard.domain.model.DeadlineType
 import com.receiptguard.domain.model.WarrantyType
+import com.receiptguard.scanner.ReceiptFileStore
+import com.receiptguard.scanner.ScanSession
 import com.receiptguard.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
@@ -30,6 +32,8 @@ class PurchaseFormViewModel @Inject constructor(
     private val protectionRepository: ProtectionRepository,
     private val categoryDao: CategoryDao,
     private val settingsRepository: SettingsRepository,
+    private val scanSession: ScanSession,
+    private val fileStore: ReceiptFileStore,
     savedStateHandle: SavedStateHandle,
     private val clock: Clock,
 ) : ViewModel() {
@@ -105,10 +109,16 @@ class PurchaseFormViewModel @Inject constructor(
                     categories = categories,
                 )
             } else {
+                val scan = scanSession.draft.value
+                val scannedDate = runCatching { LocalDate.parse(scan.dateText) }.getOrNull()
                 _state.value = _state.value.copy(
                     loading = false,
-                    currency = settings.defaultCurrency,
+                    currency = scan.currencyCode.ifBlank { settings.defaultCurrency },
                     categories = categories,
+                    merchant = scan.merchant,
+                    amountText = scan.totalText,
+                    purchaseDate = scannedDate ?: _state.value.purchaseDate,
+                    ocrText = scan.ocrText,
                 )
             }
         }
@@ -224,6 +234,12 @@ class PurchaseFormViewModel @Inject constructor(
                     deadlineRepository.create(id, DeadlineType.WARRANTY, end, current.purchaseDate)
                 }
             }
+
+            val scanned = scanSession.draft.value.files
+            scanned.forEachIndexed { index, file ->
+                purchaseRepository.addDocument(fileStore.toEntity(id, index, file))
+            }
+            if (scanned.isNotEmpty()) scanSession.clear()
 
             update { it.copy(saving = false, savedId = id) }
         }

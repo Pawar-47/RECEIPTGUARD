@@ -34,7 +34,7 @@ jobs:
         run: |
           set +e
           chmod +x ./gradlew
-          ./gradlew assembleDebug --console=plain > build.log 2>&1
+          ./gradlew assembleDebug testDebugUnitTest --console=plain > build.log 2>&1
           status=$?
           echo "===== compilation diagnostics ====="
           grep -E "^e: |error:|FAILURE:" build.log | head -60

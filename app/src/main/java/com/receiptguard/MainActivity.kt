@@ -4,14 +4,28 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.receiptguard.domain.model.ThemeMode
+import com.receiptguard.ui.components.AddPurchasePill
+import com.receiptguard.ui.components.AppBottomBar
+import com.receiptguard.ui.navigation.ReceiptGuardNavHost
+import com.receiptguard.ui.navigation.Routes
 import com.receiptguard.ui.theme.ReceiptGuardTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -22,21 +36,66 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            ReceiptGuardTheme {
-                Scaffold { innerPadding ->
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding),
-                        contentAlignment = Alignment.Center,
+            val viewModel: MainViewModel = hiltViewModel()
+            val state by viewModel.state.collectAsStateWithLifecycle()
+
+            val systemDark = isSystemInDarkTheme()
+            val dark = when (state.settings.themeMode) {
+                ThemeMode.SYSTEM -> systemDark
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+
+            ReceiptGuardTheme(darkTheme = dark) {
+                if (state.ready) {
+                    ReceiptGuardShell(startOnboarding = !state.settings.onboardingComplete)
+                } else {
+                    Surface(
+                        color = MaterialTheme.colorScheme.background,
+                        modifier = Modifier.fillMaxSize(),
                     ) {
-                        Text(
-                            text = "ReceiptGuard",
-                            style = MaterialTheme.typography.headlineMedium,
-                        )
+                        Box(Modifier.fillMaxSize())
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ReceiptGuardShell(startOnboarding: Boolean) {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+    val isTopLevel = currentRoute in Routes.topLevel
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets.systemBars,
+        bottomBar = {
+            if (isTopLevel) {
+                AppBottomBar(currentRoute = currentRoute) { route ->
+                    navController.navigate(route) {
+                        popUpTo(Routes.HOME) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
+            }
+        },
+        floatingActionButton = {
+            if (isTopLevel) {
+                AddPurchasePill { navController.navigate(Routes.ADD_PURCHASE) }
+            }
+        },
+        floatingActionButtonPosition = FabPosition.End,
+    ) { innerPadding ->
+        ReceiptGuardNavHost(
+            navController = navController,
+            startOnboarding = startOnboarding,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        )
     }
 }
