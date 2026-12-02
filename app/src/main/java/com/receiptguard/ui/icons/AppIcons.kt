@@ -1,0 +1,102 @@
+package com.receiptguard.ui.icons
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.AddAPhoto
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.OfflinePin
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Phone
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.ShoppingBag
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.Store
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material.icons.outlined.WorkspacePremium
+import androidx.compose.ui.graphics.vector.ImageVector
+
+/**
+ * One place for the icons the screens use, so a missing icon in the extended set is a
+ * one-line fix rather than a hunt across the UI.
+ */
+object AppIcons {
+    val home: ImageVector = Icons.Outlined.Home
+    val purchases: ImageVector = Icons.Outlined.ReceiptLong
+    val deadlines: ImageVector = Icons.Outlined.Event
+    val claims: ImageVector = Icons.Outlined.Build
+    val search: ImageVector = Icons.Outlined.Search
+
+    val add: ImageVector = Icons.Filled.Add
+    val addPhoto: ImageVector = Icons.Outlined.AddAPhoto
+    val back: ImageVector = Icons.Outlined.ArrowBack
+    val chevronRight: ImageVector = Icons.Outlined.ChevronRight
+    val close: ImageVector = Icons.Outlined.Close
+    val check: ImageVector = Icons.Outlined.Check
+    val checkCircle: ImageVector = Icons.Outlined.CheckCircle
+    val delete: ImageVector = Icons.Outlined.Delete
+    val edit: ImageVector = Icons.Outlined.Edit
+    val more: ImageVector = Icons.Outlined.MoreVert
+
+    val camera: ImageVector = Icons.Outlined.CameraAlt
+    val gallery: ImageVector = Icons.Outlined.PhotoLibrary
+    val pdf: ImageVector = Icons.Outlined.PictureAsPdf
+    val document: ImageVector = Icons.Outlined.Description
+    val folder: ImageVector = Icons.Outlined.Folder
+    val save: ImageVector = Icons.Outlined.Save
+    val share: ImageVector = Icons.Outlined.Share
+    val upload: ImageVector = Icons.Outlined.Upload
+    val restore: ImageVector = Icons.Outlined.Restore
+
+    val lock: ImageVector = Icons.Outlined.Lock
+    val shield: ImageVector = Icons.Outlined.Shield
+    val verified: ImageVector = Icons.Outlined.VerifiedUser
+    val offline: ImageVector = Icons.Outlined.OfflinePin
+    val star: ImageVector = Icons.Outlined.Star
+    val pro: ImageVector = Icons.Outlined.WorkspacePremium
+
+    val settings: ImageVector = Icons.Outlined.Settings
+    val tune: ImageVector = Icons.Outlined.Tune
+    val notifications: ImageVector = Icons.Outlined.Notifications
+    val person: ImageVector = Icons.Outlined.Person
+    val email: ImageVector = Icons.Outlined.Email
+    val phone: ImageVector = Icons.Outlined.Phone
+    val store: ImageVector = Icons.Outlined.Store
+    val bag: ImageVector = Icons.Outlined.ShoppingBag
+    val calendar: ImageVector = Icons.Outlined.CalendarToday
+    val schedule: ImageVector = Icons.Outlined.Schedule
+
+    val warning: ImageVector = Icons.Outlined.Warning
+    val error: ImageVector = Icons.Outlined.ErrorOutline
+    val info: ImageVector = Icons.Outlined.Info
+}

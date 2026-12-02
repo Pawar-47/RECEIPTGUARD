@@ -50,3 +50,6 @@ val DarkExtendedColors = ExtendedColors(
 )
 
 val LocalExtendedColors = staticCompositionLocalOf { LightExtendedColors }
+
+/** True when the dark scheme is in force, for the few surfaces that flip between tonal roles. */
+val LocalDarkTheme = staticCompositionLocalOf { false }
