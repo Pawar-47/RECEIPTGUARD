@@ -11,10 +11,11 @@ import androidx.compose.ui.platform.LocalContext
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
+import com.receiptguard.core.util.findActivity
 
 /**
- * Lazily-bound launcher for ML Kit's document scanner. If Google Play services is missing
- * or cannot start the scanner, [onUnavailable] lets the caller fall back to a plain photo.
+ * Lazily-bound launcher for ML Kit's document scanner. If Google Play services cannot start
+ * the scanner, [onUnavailable] lets the caller fall back to importing from the gallery.
  */
 @Composable
 fun rememberDocumentScanner(
@@ -22,11 +23,14 @@ fun rememberDocumentScanner(
     onUnavailable: (String) -> Unit,
 ): () -> Unit {
     val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
 
     val resultLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult(),
     ) { result ->
-        if (result.resultCode != Activity.RESULT_OK || result.data == null) return@rememberLauncherForActivityResult
+        if (result.resultCode != Activity.RESULT_OK || result.data == null) {
+            return@rememberLauncherForActivityResult
+        }
         val scanResult = GmsDocumentScanningResult.fromActivityResultIntent(result.data)
         val pages = scanResult?.pages?.mapNotNull { it.imageUri } ?: emptyList()
         if (pages.isEmpty()) {
@@ -36,29 +40,29 @@ fun rememberDocumentScanner(
         }
     }
 
-    return remember(context) {
+    return remember(activity) {
         {
-            val options = GmsDocumentScannerOptions.Builder()
-                .setGalleryImportAllowed(true)
-                .setPageLimit(10)
-                .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
-                .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
-                .build()
-            val scanner = GmsDocumentScanning.getClient(options)
-            scanner.getStartIntents()
-                .addOnSuccessListener { intents ->
-                    val startIntent = intents.firstOrNull()
-                    if (startIntent == null) {
-                        onUnavailable("The document scanner is not available on this device.")
-                    } else {
-                        resultLauncher.launch(
-                            IntentSenderRequest.Builder(startIntent.intentSender).build(),
+            val host = activity
+            if (host == null) {
+                onUnavailable("The document scanner needs a visible screen.")
+            } else {
+                val options = GmsDocumentScannerOptions.Builder()
+                    .setGalleryImportAllowed(true)
+                    .setPageLimit(10)
+                    .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+                    .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+                    .build()
+                GmsDocumentScanning.getClient(options)
+                    .getStartScanIntent(host)
+                    .addOnSuccessListener { intentSender ->
+                        resultLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+                    }
+                    .addOnFailureListener {
+                        onUnavailable(
+                            "The document scanner could not start. Import from the gallery instead.",
                         )
                     }
-                }
-                .addOnFailureListener {
-                    onUnavailable("The document scanner could not start. Import from the gallery instead.")
-                }
+            }
         }
     }
 }

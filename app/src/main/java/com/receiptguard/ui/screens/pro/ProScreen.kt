@@ -48,7 +48,7 @@ fun ProScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val activity = context.findActivity()
+    val activity = com.receiptguard.core.util.findActivity(context)
 
     LaunchedEffect(Unit) { viewModel.refresh() }
 
@@ -229,11 +229,4 @@ private fun PlanCard(plan: ProPlan, enabled: Boolean, onBuy: () -> Unit) {
     }
 }
 
-private fun Context.findActivity(): Activity? {
-    var current = this
-    while (current is ContextWrapper) {
-        if (current is Activity) return current
-        current = current.baseContext
-    }
-    return null
-}
+private fun Context.findActivityUnused(): Activity? = com.receiptguard.core.util.findActivity()

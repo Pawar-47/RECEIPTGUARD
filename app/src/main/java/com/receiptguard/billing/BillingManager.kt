@@ -164,9 +164,9 @@ class BillingManager @Inject constructor(
         }
         val params = QueryProductDetailsParams.newBuilder().setProductList(products).build()
         suspendCancellableCoroutine { continuation ->
-            billingClient().queryProductDetailsAsync(params) { result, productDetailsResult ->
+            billingClient().queryProductDetailsAsync(params) { result, details ->
                 if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                    continuation.resume(productDetailsResult.productDetailsList)
+                    continuation.resume(details)
                 } else {
                     continuation.resume(emptyList())
                 }

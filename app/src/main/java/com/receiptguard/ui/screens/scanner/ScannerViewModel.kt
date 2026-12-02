@@ -57,9 +57,14 @@ class ScannerViewModel @Inject constructor(
             val text = ocrEngine.recognizeOrEmpty(uris.first())
             val suggestion = ReceiptParser.parse(text, settings.defaultCurrency)
 
-            val duplicate = stored.asSequence()
-                .mapNotNull { purchaseRepository.findByHash(it.sha256) }
-                .firstOrNull()
+            var duplicate: com.receiptguard.data.db.entity.ReceiptDocumentEntity? = null
+            for (file in stored) {
+                val found = purchaseRepository.findByHash(file.sha256)
+                if (found != null) {
+                    duplicate = found
+                    break
+                }
+            }
 
             scanSession.start(stored, text, suggestion)
             if (duplicate != null) {
