@@ -66,16 +66,14 @@ class DeadlinesViewModel @Inject constructor(
     private val data = combine(
         deadlineRepository.observeActive(),
         purchaseRepository.observePurchasesWithItems(),
-    ) { deadlines, receipts ->
-        val itemsById = receipts.flatMap { it.items }.associateBy { it.id }
-        deadlines to itemsById
-    }
+    ) { deadlines, receipts -> deadlines to receipts }
 
     val state: StateFlow<UiState> = combine(
         data,
         filter,
         sheetOpen,
-    ) { (deadlines, itemsById), activeFilter, isSheetOpen ->
+    ) { (deadlines, receipts), activeFilter, isSheetOpen ->
+        val itemsById = receipts.flatMap { it.items }.associateBy { it.id }
         val today = LocalDate.now(clock)
         val items = deadlines
             .mapNotNull { row ->
