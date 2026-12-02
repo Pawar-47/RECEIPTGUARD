@@ -51,10 +51,11 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: warn
 
-  # The slow job: minification, resource shrinking and lint, run alongside the
-  # debug job so it never delays the fast signal.
+  # The minified build is verified on a pull request, where no release is cut. A push
+  # to main is minified once, by the Release workflow, so nothing is built twice.
   release:
     name: Release build (minified)
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

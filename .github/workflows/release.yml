@@ -126,6 +126,7 @@ jobs:
           VERSION_CODE: ${{ needs.check.outputs.code }}
         run: |
           set +e
+          chmod +x ./gradlew
           ./gradlew assembleRelease bundleRelease \
             -Preceiptguard.versionName="$VERSION_NAME" \
             -Preceiptguard.versionCode="$VERSION_CODE" \

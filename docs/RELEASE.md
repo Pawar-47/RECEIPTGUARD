@@ -99,5 +99,5 @@ The listing needs these, all once:
 
 | Workflow | Trigger | Result |
 | --- | --- | --- |
-| `android.yml` | every push to `main` and every pull request | two parallel jobs: the debug APK with the unit tests, and an unsigned release APK from `assembleRelease` |
-| `release.yml` | a `v*` tag, or by hand | signed APK and AAB, a GitHub release, and a draft Play upload when a service account is configured |
+| `android.yml` | every push to `main` and every pull request | `Debug build and tests`; on a pull request also `Release build (minified)` |
+| `release.yml` | every push to `main`, every tag, or by hand | the version check, then one minified release, published with its APK and AAB, and uploaded to Play as a draft |

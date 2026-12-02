@@ -127,10 +127,10 @@ com.receiptguard
 
 ## Building
 
-The repository builds on GitHub Actions (`.github/workflows/android.yml`) in two jobs that
-run side by side: `Debug build and tests` runs `assembleDebug testDebugUnitTest` and uploads
-the debug APK, while `Release build (minified)` runs `assembleRelease` and uploads the unsigned
-release APK, verifying minification and the keep rules without delaying the fast signal.
+The repository builds on GitHub Actions. Every push runs `Debug build and tests`
+(`assembleDebug testDebugUnitTest`, uploading the debug APK), and the minified release is built
+**once**: by the Release workflow on a push to `main`, and by `Release build (minified)` on a pull
+request, where no release is cut, so no commit is ever built twice.
 
 Locally, with a JDK 17 and the Android SDK installed:
 
