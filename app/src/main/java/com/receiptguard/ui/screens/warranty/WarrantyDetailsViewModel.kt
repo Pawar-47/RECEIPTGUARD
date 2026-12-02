@@ -7,8 +7,10 @@ import com.receiptguard.data.db.entity.PurchaseEntity
 import com.receiptguard.data.db.entity.WarrantyEntity
 import com.receiptguard.data.repository.ProtectionRepository
 import com.receiptguard.data.repository.PurchaseRepository
+import com.receiptguard.domain.model.DeadlineType
 import com.receiptguard.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +21,7 @@ import kotlinx.coroutines.launch
 class WarrantyDetailsViewModel @Inject constructor(
     private val protectionRepository: ProtectionRepository,
     private val purchaseRepository: PurchaseRepository,
+    private val deadlineRepository: com.receiptguard.data.repository.DeadlineRepository,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -38,6 +41,34 @@ class WarrantyDetailsViewModel @Inject constructor(
             val warranty = protectionRepository.getWarranty(warrantyId)
             val purchase = warranty?.let { purchaseRepository.getPurchase(it.purchaseId) }
             _state.value = UiState(loading = false, warranty = warranty, purchase = purchase)
+        }
+    }
+
+    /**
+     * Moves this coverage's end date. The deadline that records it follows, and no other
+     * product's coverage or deadline moves with it.
+     */
+    fun setEndDate(date: LocalDate?) {
+        val warranty = _state.value.warranty ?: return
+        viewModelScope.launch {
+            val updated = warranty.copy(endDate = date)
+            protectionRepository.updateWarranty(updated)
+            val deadline = deadlineRepository.forPurchase(warranty.purchaseId).firstOrNull { row ->
+                row.type == DeadlineType.WARRANTY &&
+                    row.purchaseItemId == warranty.purchaseItemId
+            }
+            when {
+                deadline == null && date != null -> deadlineRepository.create(
+                    purchaseId = warranty.purchaseId,
+                    type = DeadlineType.WARRANTY,
+                    dueDate = date,
+                    startDate = warranty.startDate,
+                    purchaseItemId = warranty.purchaseItemId,
+                )
+                deadline != null && date == null -> deadlineRepository.delete(deadline)
+                deadline != null -> deadlineRepository.update(deadline.copy(dueDate = date))
+            }
+            _state.value = _state.value.copy(warranty = updated)
         }
     }
 }

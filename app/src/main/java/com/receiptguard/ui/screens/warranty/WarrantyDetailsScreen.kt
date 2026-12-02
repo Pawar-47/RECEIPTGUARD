@@ -30,6 +30,7 @@ import com.receiptguard.ui.components.PillTone
 import com.receiptguard.ui.components.ScreenHeader
 import com.receiptguard.ui.components.StatusPill
 import com.receiptguard.ui.components.deadlineTone
+import com.receiptguard.ui.components.DateField
 import com.receiptguard.ui.icons.AppIcons
 import com.receiptguard.ui.theme.Dimens
 import com.receiptguard.ui.theme.extended
@@ -126,20 +127,14 @@ fun WarrantyDetailsScreen(
                         )
                         Text(Dates.format(warranty.startDate), style = MaterialTheme.typography.bodySmall)
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            "Coverage ends",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            warranty.endDate?.let { Dates.format(it) } ?: "Not recorded",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
+                    // The end date is this coverage's own: changing it never moves another
+                    // product's coverage on the same receipt.
+                    DateField(
+                        label = "Coverage ends",
+                        date = warranty.endDate,
+                        onDateChange = viewModel::setEndDate,
+                        clearable = true,
+                    )
                     if (warranty.serialNumber.isNotBlank()) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
