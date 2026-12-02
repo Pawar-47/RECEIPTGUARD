@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -7,6 +9,32 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+/**
+ * The release key never lives in the repository. It comes from `keystore.properties` at the
+ * project root (git-ignored) or, on CI, from the environment, and the release build is
+ * produced unsigned when neither is there — so a fork can still build.
+ */
+val signingProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+fun signingValue(key: String, environment: String): String? =
+    signingProperties.getProperty(key)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(environment)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile = signingValue("storeFile", "RECEIPTGUARD_KEYSTORE")
+val releaseStorePassword = signingValue("storePassword", "RECEIPTGUARD_KEYSTORE_PASSWORD")
+val releaseKeyAlias = signingValue("keyAlias", "RECEIPTGUARD_KEY_ALIAS")
+val releaseKeyPassword = signingValue("keyPassword", "RECEIPTGUARD_KEY_PASSWORD")
+val hasReleaseSigning = releaseStoreFile != null && releaseStorePassword != null &&
+    releaseKeyAlias != null && releaseKeyPassword != null
+
+val receiptGuardVersionCode =
+    (providers.gradleProperty("receiptguard.versionCode").orNull ?: "1").toInt()
+val receiptGuardVersionName =
+    providers.gradleProperty("receiptguard.versionName").orNull ?: "1.0.0"
+
 android {
     namespace = "com.receiptguard"
     compileSdk = 36
@@ -15,11 +43,24 @@ android {
         applicationId = "com.receiptguard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = receiptGuardVersionCode
+        versionName = receiptGuardVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStoreFile ?: "")
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                enableV1Signing = false
+                enableV2Signing = true
+            }
+        }
     }
 
     buildTypes {
@@ -30,10 +71,12 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            isDebuggable = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
         }
     }
 

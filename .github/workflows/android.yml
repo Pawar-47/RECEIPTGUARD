@@ -34,17 +34,27 @@ jobs:
         run: |
           set +e
           chmod +x ./gradlew
-          ./gradlew assembleDebug testDebugUnitTest --console=plain > build.log 2>&1
+          ./gradlew assembleDebug testDebugUnitTest assembleRelease --console=plain > build.log 2>&1
           status=$?
           echo "===== compilation diagnostics ====="
           grep -E "^e: |error:|FAILURE:" build.log | head -60
           echo "===== end diagnostics (exit $status) ====="
           exit $status
 
-      - name: Upload debug APK
+      - name: Upload the debug APK
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: receiptguard-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+
+      # The release build is unsigned here: it proves minification and the keep rules,
+      # while the signed builds come from the Release workflow on a version tag.
+      - name: Upload the unsigned release APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: receiptguard-release-apk-unsigned
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: warn

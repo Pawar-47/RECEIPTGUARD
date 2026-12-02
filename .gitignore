@@ -11,3 +11,8 @@ local.properties
 /app/build/
 *.hprof
 /kotlin-js-store
+
+# The release key and its passwords never enter the repository.
+/keystore.properties
+*.jks
+*.keystore

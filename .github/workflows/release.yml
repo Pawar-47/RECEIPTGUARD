@@ -1,0 +1,115 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # The keystore and its passwords are repository secrets. Without them the
+      # release artifacts are still built, unsigned, so the run stays inspectable.
+      - name: Restore the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RECEIPTGUARD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RECEIPTGUARD_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RECEIPTGUARD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RECEIPTGUARD_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > /tmp/receiptguard-release.jks
+            {
+              echo "storeFile=/tmp/receiptguard-release.jks"
+              echo "storePassword=$STORE_PASSWORD"
+              echo "keyAlias=$KEY_ALIAS"
+              echo "keyPassword=$KEY_PASSWORD"
+            } > keystore.properties
+            echo "Signing with the configured key."
+          else
+            echo "::warning::No signing key is configured, so the release artifacts will be unsigned."
+          fi
+
+      - name: Build the release
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set +e
+          version_name="${TAG_NAME#v}"
+          ./gradlew assembleRelease bundleRelease \
+            -Preceiptguard.versionName="$version_name" \
+            -Preceiptguard.versionCode="$BUILD_NUMBER" \
+            --console=plain > release.log 2>&1
+          status=$?
+          echo "===== release diagnostics ====="
+          grep -E "^e: |error:|FAILURE:" release.log | head -60
+          echo "===== end diagnostics (exit $status) ====="
+          exit $status
+
+      - name: Upload the APK and the bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: receiptguard-release
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/bundle/release/*.aab
+          if-no-files-found: warn
+
+      - name: Publish the GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/bundle/release/*.aab
+          generate_release_notes: true
+          fail_on_unmatched_files: false
+
+      - name: Check for a Play service account
+        id: play
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.RECEIPTGUARD_PLAY_SERVICE_ACCOUNT }}
+        run: |
+          if [ -n "$SERVICE_ACCOUNT" ]; then
+            printf '%s' "$SERVICE_ACCOUNT" > /tmp/play-service-account.json
+            echo "configured=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No Play service account is configured, so the bundle stays in this run's artifacts."
+            echo "configured=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      # A draft release is uploaded, so nothing reaches testers until it is published
+      # in the Play Console.
+      - name: Upload the bundle to the Play Console
+        if: startsWith(github.ref, 'refs/tags/v') && steps.play.outputs.configured == 'yes'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJson: /tmp/play-service-account.json
+          packageName: com.receiptguard
+          releaseFiles: app/build/outputs/bundle/release/app-release.aab
+          track: production
+          status: draft
+          changesNotSentForReview: true

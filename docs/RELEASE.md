@@ -1,0 +1,100 @@
+# Releasing ReceiptGuard
+
+The application is released from this repository: every push builds it, and a version tag
+builds, signs and attaches the artifacts to a GitHub release. The Play Console upload is a
+draft, so nothing reaches testers until it is published there by hand.
+
+## Version numbers
+
+Two properties in `gradle.properties` carry the version, and the release workflow overrides
+both from the tag it builds:
+
+```properties
+receiptguard.versionCode=1
+receiptguard.versionName=1.0.0
+```
+
+`versionCode` must grow with every upload to the Play Console. Tagging `v1.1.0` sets the name
+to `1.1.0` and the code to the workflow run number, which only ever grows.
+
+## Signing, once per machine
+
+The key is never in the repository: `.gitignore` keeps `keystore.properties` and every
+`*.jks` and `*.keystore` file out of it.
+
+```bash
+keytool -genkeypair -v \
+  -keystore receiptguard-release.jks \
+  -alias receiptguard \
+  -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Then write `keystore.properties` at the project root:
+
+```properties
+storeFile=../receiptguard-release.jks
+storePassword=…
+keyAlias=receiptguard
+keyPassword=…
+```
+
+`./gradlew assembleRelease bundleRelease` then produces a signed APK and AAB. Without that
+file the same commands still succeed and produce unsigned artifacts, which is what CI does.
+
+Keep the key and its passwords somewhere safe and private: an app already in Play keeps working
+only while it is signed with the same key, and Play will not accept a replacement key for an
+existing listing.
+
+## Signing on CI
+
+Add four repository secrets (Settings → Secrets and variables → Actions):
+
+| Secret | Value |
+| --- | --- |
+| `RECEIPTGUARD_KEYSTORE_BASE64` | the key file, `base64 < receiptguard-release.jks` |
+| `RECEIPTGUARD_STORE_PASSWORD` | the store password |
+| `RECEIPTGUARD_KEY_ALIAS` | `receiptguard` |
+| `RECEIPTGUARD_KEY_PASSWORD` | the key password |
+
+The Release workflow writes them into the runner's own `keystore.properties` and deletes it with
+the runner. Without the secrets it warns and builds unsigned artifacts.
+
+For the Play upload, add one more secret, `RECEIPTGUARD_PLAY_SERVICE_ACCOUNT`: the JSON of a
+Google Cloud service account that has been granted access to ReceiptGuard in the Play Console
+(Users and permissions → Invite new users → App permissions → Release to production). Without
+it the bundle simply stays in the run's artifacts.
+
+## Cutting a release
+
+1. Bump `receiptguard.versionName` if the tag is not the version (the workflow uses the tag).
+2. Let CI on `main` pass: it builds the debug app, runs the unit tests, and builds the release
+   APK and AAB unsigned, which proves minification and the keep rules.
+3. Tag and push:
+
+   ```bash
+   git tag -a v1.0.0 -m "ReceiptGuard 1.0.0"
+   git push origin v1.0.0
+   ```
+
+4. The Release workflow then:
+   - builds `assembleRelease bundleRelease` with the tag's version,
+   - uploads `receiptguard-release` (APK and AAB) to the run,
+   - publishes a GitHub release with the artifacts attached and generated notes,
+   - uploads the bundle to Play as a **draft** on the `production` track.
+
+## Before the first Play upload
+
+The listing needs these, all once:
+
+- The app itself created in the Play Console, with the package name `com.receiptguard`.
+- A privacy policy URL — publish `docs/PRIVACY_POLICY.md` somewhere public.
+- The Data safety form, drawn from `docs/PLAY_DATA_SAFETY.md`.
+- A content rating, the target audience, and the store listing (icon, screenshots, description).
+- The three Pro products, described in the README; the app reads its records without them.
+
+## What each workflow does
+
+| Workflow | Trigger | Result |
+| --- | --- | --- |
+| `android.yml` | every push to `main` and every pull request | debug APK, unit tests, and an unsigned release APK and AAB, as run artifacts |
+| `release.yml` | a `v*` tag, or by hand | signed APK and AAB, a GitHub release, and a draft Play upload when a service account is configured |
