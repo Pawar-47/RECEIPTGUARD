@@ -27,6 +27,17 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The release is configured and minified on the same JDK the debug build
+      # uses, so a change in the runner's default Java cannot break it.
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
       # A tag names the version. A push to `main` uses `receiptguard.versionName`,
       # and one release is published per push, so a release with fresh, signed
       # artifacts is always on the page and no tag has to be guessed.
@@ -57,8 +68,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       # The keystore and its passwords are repository secrets. Without them the
-      # release artifacts are signed with Android's standard debug key, which
-      # installs on a device; Play needs the real key.
+      # throwaway key created below signs the artifacts: they install on a device,
+      # but they are not the key Play takes.
       - name: Restore the signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.RECEIPTGUARD_KEYSTORE_BASE64 }}
@@ -83,7 +94,6 @@ jobs:
       # the release APK is always signed and installs on a device. It is not the key
       # Play takes: configure RECEIPTGUARD_KEYSTORE_BASE64 before publishing there.
       - name: Create a throwaway signing key
-        if: steps.version.outputs.publish == 'yes'
         run: |
           if [ -f keystore.properties ]; then
             exit 0
@@ -110,21 +120,32 @@ jobs:
         run: |
           set +e
           chmod +x ./gradlew
+          java -version > release.log 2>&1
           ./gradlew assembleRelease bundleRelease \
             -Preceiptguard.versionName="$VERSION_NAME" \
             -Preceiptguard.versionCode="$VERSION_CODE" \
             --stacktrace \
-            --console=plain > release.log 2>&1
+            --console=plain >> release.log 2>&1
           status=$?
           echo "===== release diagnostics ====="
-          grep -E "^e: |^ERROR|^Error|error:|FAILURE:|Execution failed|What went wrong|Caused by:" release.log | head -80
+          grep -E "^e: |^ERROR|^Error|error:|FAILURE:|Execution failed|Caused by:" release.log | head -80
           echo "----- tail of release.log -----"
           tail -n 40 release.log
           echo "===== end diagnostics (exit $status) ====="
           if [ "$status" -ne 0 ]; then
-            reason="$(grep -A4 'What went wrong' release.log | tail -n +2 | sed -n '1p' | sed 's/^[[:space:]]*//')"
-            [ -z "$reason" ] && reason="$(tail -n 1 release.log)"
-            echo "::error title=Release build failed::$reason"
+            # A check shows one line per message, so every line of the failure
+            # block becomes its own annotation and the whole reason is visible.
+            awk '/^\* What went wrong:/ { found = 1; next }
+                 found && NF { print; count++ }
+                 count >= 15 { exit }' release.log > "$RUNNER_TEMP/reason.txt"
+            if [ ! -s "$RUNNER_TEMP/reason.txt" ]; then
+              tail -n 25 release.log > "$RUNNER_TEMP/reason.txt"
+            fi
+            number=0
+            while IFS= read -r line; do
+              number=$((number + 1))
+              echo "::error title=Release failure, line $number::$line"
+            done < "$RUNNER_TEMP/reason.txt"
           fi
           exit $status
 

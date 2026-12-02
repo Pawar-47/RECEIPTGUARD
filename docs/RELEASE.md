@@ -38,12 +38,11 @@ keyAlias=receiptguard
 keyPassword=…
 ```
 
-`./gradlew assembleRelease bundleRelease` then produces a signed APK and AAB. Until that file is
-written, Android's own debug key (`~/.android/debug.keystore`, which Gradle creates when it is
-missing) signs the release: the APK installs on a device for testing, and the workflow warns about
-it, but Play only accepts the real key. Keep that key and its passwords somewhere safe and private:
-an app already in Play keeps working only while it is signed with the same key, and Play will not
-accept a replacement key for an existing listing.
+`./gradlew assembleRelease bundleRelease` then produces a signed APK and AAB. Without that file the
+release is unsigned, and on CI a throwaway development key is generated for the run instead: the APK it
+signs installs on a device for testing, but Play only accepts the real key. Keep that key and its
+passwords somewhere safe and private: an app already in Play keeps working only while it is signed with
+the same key, and Play will not accept a replacement key for an existing listing.
 
 ## Signing on CI
 
@@ -57,7 +56,11 @@ Add four repository secrets (Settings → Secrets and variables → Actions):
 | `RECEIPTGUARD_KEY_PASSWORD` | the key password |
 
 The Release workflow writes them into the runner's own `keystore.properties` and deletes it with
-the runner. Without the secrets it warns and builds unsigned artifacts.
+the runner. Without the secrets it generates a throwaway key for that run instead, so the APK still
+installs, and it says so in the log.
+
+The workflow sets up JDK 17 and Gradle exactly as `Debug build and tests` does, so the release is
+configured on the same toolchain as every other build.
 
 For the Play upload, add one more secret, `RECEIPTGUARD_PLAY_SERVICE_ACCOUNT`: the JSON of a
 Google Cloud service account that has been granted access to ReceiptGuard in the Play Console

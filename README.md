@@ -152,10 +152,10 @@ the latest signed build is always on the page.
 The release carries the APK and the AAB and generates its notes, and the AAB is uploaded to Play
 as a draft when a service account is configured.
 
-**Until the release key is added, Android's standard debug key signs the artifacts** — the workflow
-warns about it — so the APK installs on any device for testing, but Play only accepts the real key
-from `keystore.properties`. The release key lives outside the repository; `keystore.properties` and
-`*.jks` are git-ignored. See [docs/RELEASE.md](docs/RELEASE.md) for the signing setup, the
+**Until the release key is added, a throwaway key generated for the run signs the artifacts** — the
+workflow says so in the log — so the APK installs on any device for testing, but Play only accepts
+the real key from `keystore.properties`. The release key lives outside the repository;
+`keystore.properties` and `*.jks` are git-ignored. See [docs/RELEASE.md](docs/RELEASE.md) for the signing setup, the
 repository secrets, the version bump and the Play Console checklist.
 
 
