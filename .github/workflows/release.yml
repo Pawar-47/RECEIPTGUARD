@@ -98,14 +98,9 @@ jobs:
           tail -n 40 release.log
           echo "===== end diagnostics (exit $status) ====="
           if [ "$status" -ne 0 ]; then
-            {
-              echo "### The release build failed"
-              echo ""
-              echo '```'
-              grep -A8 "What went wrong" release.log | head -20
-              grep -E "^e: |^ERROR|^Error|Could not|Cannot|No such|Unresolved" release.log | head -20
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
+            reason="$(grep -A4 'What went wrong' release.log | tail -n +2 | sed -n '1p' | sed 's/^[[:space:]]*//')"
+            [ -z "$reason" ] && reason="$(tail -n 1 release.log)"
+            echo "::error title=Release build failed::$reason"
           fi
           exit $status
 
