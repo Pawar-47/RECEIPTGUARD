@@ -31,5 +31,14 @@
 # ML Kit
 -keep class com.google.mlkit.** { *; }
 -keep class com.google.android.gms.internal.mlkit_vision_text** { *; }
+
+# The libraries probe optional integrations that are not on the classpath: ML Kit looks
+# for Play Core, and some of them reference annotations they do not ship. Without these
+# rules R8 fails the release build on missing classes rather than dropping the probes.
+-dontwarn com.google.android.play.core.**
 -dontwarn com.google.mlkit.**
+-dontwarn com.google.android.gms.internal.**
+-dontwarn javax.annotation.**
+-dontwarn org.jetbrains.annotations.**
+
 
