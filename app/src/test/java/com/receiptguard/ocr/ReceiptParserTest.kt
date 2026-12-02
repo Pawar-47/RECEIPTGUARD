@@ -274,4 +274,64 @@ class ReceiptParserTest {
     fun `no serial number is invented`() {
         assertNull(ReceiptParser.parse(applianceReceipt, "USD").serialNumber)
     }
+
+    @Test
+    fun `a quantity prefix is not part of the product name`() {
+        val text = "SHOP\n1 x Espresso Coffee Machine $299.00\nTOTAL $299.00"
+        val suggestion = ReceiptParser.parse(text, "USD")
+        assertEquals("Espresso Coffee Machine", suggestion.product)
+        assertEquals(listOf("Espresso Coffee Machine"), suggestion.items.map { it.name })
+        assertEquals(1, suggestion.items.single().quantity)
+        assertEquals(29900L, suggestion.items.single().totalMinor)
+    }
+
+    @Test
+    fun `a quantity is read on its own`() {
+        val suggestion = ReceiptParser.parse("SHOP\n2 x Coffee Mug $12.00\nTOTAL $24.00", "USD")
+        assertEquals("Coffee Mug", suggestion.items.single().name)
+        assertEquals(2, suggestion.items.single().quantity)
+    }
+
+    @Test
+    fun `a total is checked against the subtotal and the tax`() {
+        val text = """
+            SHOP
+            Item
+            Widget
+            Qty 1   $199.99
+            Subtotal $199.99
+            Tax $27.49
+            Total $227.40
+        """.trimIndent()
+        val suggestion = ReceiptParser.parse(text, "USD")
+        assertEquals(22748L, suggestion.totalMinor)
+        assertEquals(19999L, suggestion.subtotalMinor)
+        assertEquals(2749L, suggestion.taxMinor)
+        assertTrue(suggestion.repaired.any { it.contains("227.48") })
+    }
+
+    @Test
+    fun `a receipt that adds up is not repaired`() {
+        val suggestion = ReceiptParser.parse(
+            "SHOP\nSubtotal $199.99\nTax $27.49\nTotal $227.48",
+            "USD",
+        )
+        assertEquals(22748L, suggestion.totalMinor)
+        assertTrue(suggestion.repaired.isEmpty())
+    }
+
+    @Test
+    fun `a total that cannot be settled is left as it is read`() {
+        val suggestion = ReceiptParser.parse(
+            "SHOP\nSubtotal $100.00\nTax $20.00\nTotal $120.08",
+            "USD",
+        )
+        assertEquals(12008L, suggestion.totalMinor)
+        assertTrue(suggestion.repaired.isEmpty())
+    }
+
+    @Test
+    fun `a store number is not a reference`() {
+        assertNull(ReceiptParser.parse("SHOP\nStore #108\nTOTAL 42.00", "USD").orderNumber)
+    }
 }

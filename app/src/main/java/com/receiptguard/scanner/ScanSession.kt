@@ -26,6 +26,7 @@ class ScanSession @Inject constructor() {
         val returnText: String = "",
         val warrantyText: String = "",
         val items: List<com.receiptguard.ocr.ReceiptParser.Item> = emptyList(),
+        val repaired: List<String> = emptyList(),
         val duplicateOfTitle: String? = null,
     )
 
@@ -46,6 +47,7 @@ class ScanSession @Inject constructor() {
             returnText = parsed.returnBy?.toString().orEmpty(),
             warrantyText = parsed.warrantyEnd?.toString().orEmpty(),
             items = parsed.items,
+            repaired = parsed.repaired,
         )
     }
 

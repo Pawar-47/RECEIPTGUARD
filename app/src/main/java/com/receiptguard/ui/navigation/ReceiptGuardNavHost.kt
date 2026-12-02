@@ -19,7 +19,6 @@ import com.receiptguard.ui.screens.pro.ProScreen
 import com.receiptguard.ui.screens.purchasedetails.PurchaseDetailsScreen
 import com.receiptguard.ui.screens.purchaseform.PurchaseFormScreen
 import com.receiptguard.ui.screens.purchases.PurchasesScreen
-import com.receiptguard.ui.screens.scanner.ScannerScreen
 import com.receiptguard.ui.screens.search.SearchScreen
 import com.receiptguard.ui.screens.settings.SettingsScreen
 import com.receiptguard.ui.screens.warranty.WarrantyDetailsScreen
@@ -89,23 +88,10 @@ fun ReceiptGuardNavHost(
         composable(Routes.ADD_PURCHASE) {
             AddPurchaseScreen(
                 onBack = { navController.popBackStack() },
-                onScanReceipt = { navController.navigate(Routes.SCANNER) },
-                onImportGallery = { navController.navigate(Routes.SCANNER) },
-                onImportPdf = { navController.navigate(Routes.SCANNER) },
-                onManualEntry = {
-                    navController.navigate(Routes.editPurchase(0L)) {
-                        popUpTo(Routes.ADD_PURCHASE) { inclusive = true }
-                    }
-                },
-            )
-        }
-
-        composable(Routes.SCANNER) {
-            ScannerScreen(
-                onBack = { navController.popBackStack() },
+                onOpenPurchase = openPurchase,
                 onReady = {
                     navController.navigate(Routes.OCR_REVIEW) {
-                        popUpTo(Routes.SCANNER) { inclusive = true }
+                        popUpTo(Routes.ADD_PURCHASE) { inclusive = true }
                     }
                 },
                 onManualEntry = {
@@ -161,7 +147,7 @@ fun ReceiptGuardNavHost(
                     }
                 },
                 onOpenWarranty = { id -> navController.navigate(Routes.warranty(id)) },
-                onAddReceipt = { navController.navigate(Routes.SCANNER) },
+                onAddReceipt = openAddFlow,
             )
         }
 

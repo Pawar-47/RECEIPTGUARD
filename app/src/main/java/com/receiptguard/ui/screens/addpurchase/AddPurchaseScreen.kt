@@ -1,5 +1,8 @@
 package com.receiptguard.ui.screens.addpurchase
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,32 +17,65 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.receiptguard.scanner.rememberDocumentScanner
+import com.receiptguard.ui.components.ElevatedCard
 import com.receiptguard.ui.components.IconBubble
 import com.receiptguard.ui.components.InsetGroup
+import com.receiptguard.ui.components.PrimaryButton
 import com.receiptguard.ui.components.ScreenHeader
+import com.receiptguard.ui.components.SecondaryButton
 import com.receiptguard.ui.icons.AppIcons
+import com.receiptguard.ui.screens.scanner.ScannerViewModel
 import com.receiptguard.ui.theme.CardShape
 import com.receiptguard.ui.theme.Dimens
 import com.receiptguard.ui.theme.PillShape
 import com.receiptguard.ui.theme.extended
 
+/**
+ * The one place a purchase is added. Scanning, importing and typing all start here:
+ * choosing to scan opens the camera straight away, with no second chooser in between.
+ */
 @Composable
 fun AddPurchaseScreen(
     onBack: () -> Unit,
-    onScanReceipt: () -> Unit,
-    onImportGallery: () -> Unit,
-    onImportPdf: () -> Unit,
+    onOpenPurchase: (Long) -> Unit,
+    onReady: () -> Unit,
     onManualEntry: () -> Unit,
+    viewModel: ScannerViewModel = hiltViewModel(),
 ) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(state.ready) {
+        if (state.ready) onReady()
+    }
+
+    val scanner = rememberDocumentScanner(
+        onPages = viewModel::process,
+        onUnavailable = viewModel::reportUnavailable,
+    )
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(5),
+    ) { uris -> viewModel.process(uris) }
+
+    val pdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri -> uri?.let { viewModel.process(listOf(it)) } }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -55,7 +91,46 @@ fun AddPurchaseScreen(
             modifier = Modifier.padding(horizontal = Dimens.pageMargin),
             verticalArrangement = Arrangement.spacedBy(Dimens.gutterLg),
         ) {
-            ScanReceiptCard(onClick = onScanReceipt)
+            ScanReceiptCard(onClick = scanner)
+
+            if (state.busy) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.size(Dimens.gutterSm))
+                    Text("Reading the receipt…", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
+            if (state.duplicateOfId != null) {
+                AlreadySavedCard(
+                    state = state,
+                    onOpenPurchase = onOpenPurchase,
+                    onSaveAnyway = viewModel::saveAnyway,
+                )
+            }
+
+            if (state.message != null && state.duplicateOfId == null) {
+                Surface(
+                    onClick = viewModel::dismissMessage,
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.extended.warningContainer,
+                    contentColor = MaterialTheme.extended.onWarningContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(Dimens.gutterLg),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(AppIcons.warning, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Text(state.message ?: "", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
 
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
                 Text(
@@ -71,7 +146,11 @@ fun AddPurchaseScreen(
                         content = MaterialTheme.colorScheme.primary,
                         title = "Import from gallery",
                         subtitle = "Select a screenshot or saved photo",
-                        onClick = onImportGallery,
+                        onClick = {
+                            galleryLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                            )
+                        },
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                     OptionRow(
@@ -80,7 +159,7 @@ fun AddPurchaseScreen(
                         content = MaterialTheme.colorScheme.tertiary,
                         title = "Import PDF receipt",
                         subtitle = "Email confirmations or digital invoices",
-                        onClick = onImportPdf,
+                        onClick = { pdfLauncher.launch(arrayOf("application/pdf")) },
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                     OptionRow(
@@ -118,8 +197,8 @@ fun AddPurchaseScreen(
 }
 
 /**
- * The one action most purchases start with, on the same card as everything else rather
- * than as a full-width banner: an icon, two lines of copy and a chevron.
+ * The one action most purchases start with: an icon, two lines of copy and a chevron,
+ * on the same card as everything else rather than as a full-width banner.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -182,6 +261,50 @@ private fun RecommendedBadge() {
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.padding(horizontal = Dimens.gutterSm, vertical = 2.dp),
         )
+    }
+}
+
+/** The receipt is already in the vault, and it is never saved a second time by accident. */
+@Composable
+private fun AlreadySavedCard(
+    state: ScannerViewModel.UiState,
+    onOpenPurchase: (Long) -> Unit,
+    onSaveAnyway: () -> Unit,
+) {
+    ElevatedCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.gutterLg)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconBubble(
+                    icon = AppIcons.verified,
+                    container = MaterialTheme.extended.warningContainer,
+                    content = MaterialTheme.extended.onWarningContainer,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
+                    Text("Already in your vault", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = state.message ?: "This receipt has been saved before.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                PrimaryButton(
+                    label = "Open receipt",
+                    onClick = { state.duplicateOfId?.let(onOpenPurchase) },
+                    icon = AppIcons.chevronRight,
+                    modifier = Modifier.weight(1f),
+                )
+                SecondaryButton(
+                    label = "Save anyway",
+                    onClick = onSaveAnyway,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
     }
 }
 

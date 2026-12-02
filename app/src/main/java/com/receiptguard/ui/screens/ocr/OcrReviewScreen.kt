@@ -111,6 +111,34 @@ fun OcrReviewScreen(
                 }
             }
 
+            if (draft.repaired.isNotEmpty()) {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.extended.warningContainer,
+                    contentColor = MaterialTheme.extended.onWarningContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(Dimens.gutterLg),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(AppIcons.info, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Text(
+                                "Checked against the receipt's own arithmetic",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        draft.repaired.forEach { repair ->
+                            Text("· $repair", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+
             ElevatedCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.gutterLg)) {
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd)) {
                     Text("Suggested details", style = MaterialTheme.typography.titleMedium)

@@ -13,6 +13,7 @@ import com.receiptguard.data.db.entity.ReceiptDocumentEntity
 import com.receiptguard.domain.model.ActivityType
 import com.receiptguard.domain.model.DeadlineStatus
 import com.receiptguard.domain.model.DeadlineType
+import com.receiptguard.domain.receipt.ReceiptIdentity
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -215,6 +216,36 @@ class PurchaseRepository @Inject constructor(
     suspend fun deleteAttachment(id: Long) = purchaseDao.deleteAttachment(id)
 
     suspend fun findByHash(sha256: String): ReceiptDocumentEntity? = purchaseDao.findByHash(sha256)
+
+    /**
+     * The receipt already in the vault, if this is it. The saved files differ — it was
+     * photographed again — but the shop, the day, the amount and the printed reference
+     * that [ReceiptIdentity] compares are the same.
+     */
+    suspend fun findSameReceipt(
+        merchantName: String,
+        orderNumber: String,
+        purchaseDate: LocalDate?,
+        totalMinor: Long?,
+    ): PurchaseEntity? {
+        val candidate = ReceiptIdentity.Fingerprint(
+            merchant = merchantName,
+            reference = orderNumber,
+            date = purchaseDate,
+            totalMinor = totalMinor,
+        )
+        return purchaseDao.observeActive().first().firstOrNull { purchase ->
+            ReceiptIdentity.sameReceipt(
+                candidate,
+                ReceiptIdentity.Fingerprint(
+                    merchant = purchase.merchantName,
+                    reference = purchase.orderNumber,
+                    date = purchase.purchaseDate,
+                    totalMinor = purchase.totalAmountMinor,
+                ),
+            )
+        }
+    }
 
     suspend fun recordActivity(
         purchaseId: Long,

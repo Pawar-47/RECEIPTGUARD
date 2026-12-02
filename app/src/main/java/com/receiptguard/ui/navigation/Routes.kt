@@ -12,7 +12,6 @@ object Routes {
     const val ADD_PURCHASE = "add-purchase"
     const val EDIT_PURCHASE = "edit-purchase/{purchaseId}"
     const val PURCHASE_DETAILS = "purchase/{purchaseId}"
-    const val SCANNER = "scanner"
     const val OCR_REVIEW = "ocr-review"
     const val DEADLINE_FORM = "deadline-form/{purchaseId}"
     const val CLAIM_DETAILS = "claim/{claimId}"

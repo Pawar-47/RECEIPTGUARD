@@ -35,6 +35,8 @@ class ScannerViewModel @Inject constructor(
         val busy: Boolean = false,
         val message: String? = null,
         val ready: Boolean = false,
+        val duplicateOfId: Long? = null,
+        val duplicateTitle: String? = null,
     )
 
     private val _state = MutableStateFlow(UiState())
@@ -44,7 +46,14 @@ class ScannerViewModel @Inject constructor(
         _state.value = _state.value.copy(message = null)
     }
 
-    /** Copies every page into private storage, reads up to three of them, then hands off. */
+    fun reportUnavailable(message: String) {
+        _state.value = _state.value.copy(busy = false, message = message)
+    }
+
+    /**
+     * Copies every page into private storage and reads up to three of them, then either
+     * hands off to review or says that the receipt is already in the vault.
+     */
     fun process(uris: List<Uri>) {
         if (uris.isEmpty()) return
         _state.value = UiState(busy = true)
@@ -70,7 +79,26 @@ class ScannerViewModel @Inject constructor(
                 }
             }
             val suggestion = ReceiptParser.parse(text, settings.defaultCurrency)
+            scanSession.start(stored, text, suggestion)
 
+            // A photograph taken again, or read again, is still the same receipt.
+            val sameReceipt = purchaseRepository.findSameReceipt(
+                merchantName = suggestion.merchant.orEmpty(),
+                orderNumber = suggestion.orderNumber.orEmpty(),
+                purchaseDate = suggestion.date,
+                totalMinor = suggestion.totalMinor,
+            )
+            if (sameReceipt != null) {
+                scanSession.update { it.copy(duplicateOfTitle = sameReceipt.title) }
+                _state.value = UiState(
+                    message = "This receipt is already saved as \"${sameReceipt.title}\".",
+                    duplicateOfId = sameReceipt.id,
+                    duplicateTitle = sameReceipt.title,
+                )
+                return@launch
+            }
+
+            // The same file saved twice, even when nothing could be read from it.
             var duplicate: com.receiptguard.data.db.entity.ReceiptDocumentEntity? = null
             for (file in stored) {
                 val found = purchaseRepository.findByHash(file.sha256)
@@ -79,12 +107,16 @@ class ScannerViewModel @Inject constructor(
                     break
                 }
             }
-
-            scanSession.start(stored, text, suggestion)
             if (duplicate != null) {
                 scanSession.update { it.copy(duplicateOfTitle = "Purchase #${duplicate.purchaseId}") }
             }
             _state.value = UiState(ready = true)
         }
+    }
+
+    /** Saves the receipt even though one looking the same is already in the vault. */
+    fun saveAnyway() {
+        scanSession.update { it.copy(duplicateOfTitle = null) }
+        _state.value = UiState(ready = true)
     }
 }

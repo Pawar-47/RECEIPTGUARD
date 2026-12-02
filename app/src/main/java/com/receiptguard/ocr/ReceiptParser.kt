@@ -30,6 +30,10 @@ object ReceiptParser {
         val serialNumber: String? = null,
         val date: LocalDate? = null,
         val totalMinor: Long? = null,
+        val subtotalMinor: Long? = null,
+        val taxMinor: Long? = null,
+        /** Values the receipt itself contradicts, and how they were read to agree with it. */
+        val repaired: List<String> = emptyList(),
         val currencyCode: String? = null,
         val returnBy: LocalDate? = null,
         val warrantyEnd: LocalDate? = null,
@@ -49,7 +53,7 @@ object ReceiptParser {
     private val diacritics = Regex("\\p{M}+")
     private val whitespace = Regex("\\s+")
     private val leaderDots = Regex("""[.·•]{2,}|[-_=]{3,}""")
-    private val quantityPrefix = Regex("""^\s*\d+\s*[xX*]\s+""")
+    private val quantityPrefix = Regex("""^\s*(\d{1,3})\s*[xX×*]\s+""")
     private val quantityLabel = Regex("""\bqty\s*[:.]?\s*(\d{1,3})\b""", RegexOption.IGNORE_CASE)
     private val trailingQuantity = Regex("""(?:^|\s)(\d{1,4})\s*$""")
 
@@ -263,6 +267,7 @@ object ReceiptParser {
         val dates = resolvedDates(lines, currency)
         val purchaseDate = guessDate(dates)
         val items = guessItems(lines)
+        val reconciled = reconcile(guessSubtotal(lines), guessTax(lines), guessTotal(lines))
 
         return Suggestion(
             merchant = guessMerchant(lines),
@@ -270,7 +275,10 @@ object ReceiptParser {
             orderNumber = guessReference(lines),
             serialNumber = guessSerial(lines),
             date = purchaseDate,
-            totalMinor = guessTotal(lines),
+            totalMinor = reconciled.totalMinor,
+            subtotalMinor = reconciled.subtotalMinor,
+            taxMinor = reconciled.taxMinor,
+            repaired = reconciled.repairs,
             currencyCode = currency,
             returnBy = guessReturnBy(lines, dates, purchaseDate),
             warrantyEnd = guessWarrantyEnd(lines, dates, purchaseDate),
@@ -505,6 +513,93 @@ object ReceiptParser {
         }
         val best = ranked.maxOf { it.first }
         return ranked.filter { it.first == best }.maxOf { it.second }
+    }
+
+    private fun guessSubtotal(lines: List<String>): Long? =
+        guessComponent(lines) { lower -> subtotalWords.any { lower.contains(it) } }
+
+    private fun guessTax(lines: List<String>): Long? =
+        guessComponent(lines) { lower ->
+            containsAnyWord(lower, taxWords) && grandTotalWords.none { lower.contains(it) }
+        }
+
+    private fun guessComponent(lines: List<String>, predicate: (String) -> Boolean): Long? =
+        lines.mapNotNull { line ->
+            if (!predicate(line.lowercase(Locale.ROOT))) return@mapNotNull null
+            moneyOn(line, bare = true).maxByOrNull { it.minor }?.minor
+        }.maxOrNull()
+
+    private data class Reconciled(
+        val subtotalMinor: Long?,
+        val taxMinor: Long?,
+        val totalMinor: Long?,
+        val repairs: List<String>,
+    )
+
+    /**
+     * A receipt adds up: subtotal plus tax is the total. When the OCR digits do not add up,
+     * the only thing that can be wrong is a 0 read as an 8 or the other way round, so each
+     * value is tried with one and then two of those digits flipped, and a single reading that
+     * balances the receipt is used. When two readings both balance it, nothing is changed,
+     * because a wrong guess would be worse than an honest question.
+     */
+    private fun reconcile(subtotal: Long?, tax: Long?, total: Long?): Reconciled {
+        if (subtotal == null || tax == null || total == null) {
+            return Reconciled(subtotal, tax, total, emptyList())
+        }
+        if (total == subtotal + tax) return Reconciled(subtotal, tax, total, emptyList())
+
+        val candidates = mutableListOf<Pair<Reconciled, Int>>()
+        for ((totalValue, totalSwaps) in variants(total)) {
+            for ((subtotalValue, subtotalSwaps) in variants(subtotal)) {
+                for ((taxValue, taxSwaps) in variants(tax)) {
+                    if (totalValue != subtotalValue + taxValue) continue
+                    val swaps = totalSwaps + subtotalSwaps + taxSwaps
+                    if (swaps == 0) continue
+                    val repairs = buildList {
+                        if (totalValue != total) add("Total read as ${formatMinor(totalValue)}")
+                        if (subtotalValue != subtotal) add("Subtotal read as ${formatMinor(subtotalValue)}")
+                        if (taxValue != tax) add("Tax read as ${formatMinor(taxValue)}")
+                    }
+                    candidates += Reconciled(subtotalValue, taxValue, totalValue, repairs) to swaps
+                }
+            }
+        }
+        if (candidates.isEmpty()) return Reconciled(subtotal, tax, total, emptyList())
+
+        val fewestSwaps = candidates.minOf { it.second }
+        val best = candidates.filter { it.second == fewestSwaps }.distinctBy { it.first }
+        if (best.size != 1) return Reconciled(subtotal, tax, total, emptyList())
+        return best.single().first
+    }
+
+    /** The same number with one or two of its 0s and 8s flipped, and how many were flipped. */
+    private fun variants(value: Long): List<Pair<Long, Int>> {
+        val digits = value.toString()
+        val positions = digits.indices.filter { digits[it] == '0' || digits[it] == '8' }
+        val variants = mutableListOf(value to 0)
+
+        positions.forEach { position -> variants += flipped(digits, listOf(position)) to 1 }
+        for (first in positions.indices) {
+            for (second in first + 1 until positions.size) {
+                variants += flipped(digits, listOf(positions[first], positions[second])) to 2
+            }
+        }
+        return variants.distinctBy { it.first }
+    }
+
+    private fun flipped(digits: String, positions: List<Int>): Long {
+        val characters = digits.toCharArray()
+        positions.forEach { position ->
+            characters[position] = if (characters[position] == '0') '8' else '0'
+        }
+        return String(characters).toLong()
+    }
+
+    private fun formatMinor(minor: Long): String {
+        val whole = minor / 100
+        val cents = (minor % 100).toString().padStart(2, '0')
+        return "$whole.$cents"
     }
 
     // --- policies ----------------------------------------------------------------
@@ -837,7 +932,7 @@ object ReceiptParser {
 
     private fun quantityOn(line: String): Int? {
         quantityLabel.find(line)?.groupValues?.get(1)?.toIntOrNull()?.let { return it }
-        return null
+        return quantityPrefix.find(line)?.groupValues?.get(1)?.toIntOrNull()
     }
 
     private fun stripRowLabels(text: String): String {

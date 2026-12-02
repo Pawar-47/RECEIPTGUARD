@@ -86,11 +86,20 @@ com.receiptguard
 - **Protection dates come from the receipt.** "Return policy: 30 days" and "Warranty: 2 years"
   are counted from the purchase date, and a printed "Return by" or "Warranty expires" date
   wins over a stated duration.
+- **Quantities are their own field.** "1 x Espresso Coffee Machine" is quantity 1 of the
+  product "Espresso Coffee Machine"; no quantity prefix ever becomes part of a name.
+- **A receipt adds up.** Subtotal plus tax must equal the total, and only when a 0 read as an 8
+  or the other way round makes them add up is the reading used — and it is shown in the review.
+  Two readings that both add up are ambiguous, so the receipt is left as read.
+- **The same receipt is saved once.** A photograph taken again or read again is matched on the
+  shop, the day, the amount and the printed reference, so a second scan offers the saved
+  purchase instead of adding a duplicate; it can still be saved deliberately.
 - **One purchase, one attention card.** A return window and a warranty for the same product
   share one card, and each alert keeps its own countdown.
-- **The purchase summary is a tonal card.** White with a whisper of iris at the top, the
-  amount in the foreground and one line of counts: it steps out of the grouped background
-  like every other card instead of being a coloured block.
+- **The purchase summary is the standard card.** An elevated surface with a tinted icon, the
+  amount in the foreground and one line of counts: no gradient and no saturated block.
+- **The launcher icon is a receipt with a shield and a check.** Silver on graphite, with a
+  teal shield over the receipt's lower half and a themed (monochrome) variant for Android 13.
 - **Reminders are reconciled, never trusted.** Every sync deletes a deadline's reminders and
   rebuilds them from settings, then re-arms the alarms. That is what makes reboots, app
   updates, timezone changes and permission changes recoverable.

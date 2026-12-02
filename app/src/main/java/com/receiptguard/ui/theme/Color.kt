@@ -103,11 +103,3 @@ val DarkInverseSurface = Color(0xFFE2E2E7)
 val DarkInverseOnSurface = Color(0xFF2E3034)
 val DarkInversePrimary = Color(0xFF005BC1)
 
-// The purchase summary on Home: a white card with a whisper of iris at its top, so it
-// steps tonally out of the grouped background like every other card instead of being a
-// saturated colour block.
-val LightHeroWashStart = Color(0xFFF1F0FC)
-val LightHeroWashEnd = Color(0xFFFFFFFF)
-val DarkHeroWashStart = Color(0xFF24262E)
-val DarkHeroWashEnd = Color(0xFF1A1C21)
-

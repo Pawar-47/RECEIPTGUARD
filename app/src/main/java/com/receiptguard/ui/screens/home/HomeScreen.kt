@@ -1,6 +1,5 @@
 package com.receiptguard.ui.screens.home
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -24,8 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,6 +37,7 @@ import com.receiptguard.ui.components.Avatar
 import com.receiptguard.ui.components.EmptyState
 import com.receiptguard.ui.components.ElevatedCard
 import com.receiptguard.ui.components.IconBubble
+import com.receiptguard.ui.components.IconLabelRow
 import com.receiptguard.ui.components.InsetGroup
 import com.receiptguard.ui.components.PillTone
 import com.receiptguard.ui.components.RoundIconButton
@@ -48,13 +45,8 @@ import com.receiptguard.ui.components.SectionHeader
 import com.receiptguard.ui.components.StatusPill
 import com.receiptguard.ui.components.initialsOf
 import com.receiptguard.ui.icons.AppIcons
-import com.receiptguard.ui.theme.DarkHeroWashEnd
-import com.receiptguard.ui.theme.DarkHeroWashStart
 import com.receiptguard.ui.theme.Dimens
 import com.receiptguard.ui.theme.DollarAmountSmallStyle
-import com.receiptguard.ui.theme.LightHeroWashEnd
-import com.receiptguard.ui.theme.LightHeroWashStart
-import com.receiptguard.ui.theme.LocalDarkTheme
 import com.receiptguard.ui.theme.extended
 
 @Composable
@@ -166,36 +158,14 @@ private fun HomeHeader(state: HomeViewModel.UiState, onOpenSettings: () -> Unit)
 }
 
 /**
- * The purchase summary, in the same tonal language as every other card: white with a
- * whisper of iris at the top, the amount in the foreground, and a single plain line of
- * counts. It is deliberately compact, so a saved receipt is summarised rather than being
- * announced by a coloured block.
+ * The purchase summary, in the same card the rest of the app uses: an elevated surface,
+ * a tinted icon, the amount in the foreground and one plain line of counts. No gradient and
+ * no saturated block, so it reads as a summary rather than as an announcement.
  */
 @Composable
 private fun ProtectionOverview(state: HomeViewModel.UiState) {
-    val isDark = LocalDarkTheme.current
-    val shape = RoundedCornerShape(20.dp)
-    val wash = Brush.linearGradient(
-        colors = if (isDark) {
-            listOf(DarkHeroWashStart, DarkHeroWashEnd)
-        } else {
-            listOf(LightHeroWashStart, LightHeroWashEnd)
-        },
-    )
-
-    Surface(
-        shape = shape,
-        color = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        shadowElevation = 1.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(brush = wash, shape = shape),
-    ) {
-        Column(
-            modifier = Modifier.padding(Dimens.gutterLg),
-            verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
-        ) {
+    ElevatedCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.gutterLg)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -203,28 +173,32 @@ private fun ProtectionOverview(state: HomeViewModel.UiState) {
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
                 ) {
-                    Icon(
-                        AppIcons.shield,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.primary,
+                    IconBubble(
+                        icon = AppIcons.shield,
+                        container = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        content = MaterialTheme.colorScheme.primary,
                     )
-                    Text(
-                        text = "Protected value",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
+                        Text(
+                            text = "Protected value",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = Money.format(state.protectedMinor, state.currency),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
-                StatusPill(text = "On this device", tone = PillTone.Success, icon = AppIcons.verified)
+                IconLabelRow(
+                    icon = AppIcons.verified,
+                    text = "On this device",
+                    tint = MaterialTheme.extended.success,
+                )
             }
-
-            Text(
-                text = Money.format(state.protectedMinor, state.currency),
-                style = MaterialTheme.typography.displayMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
             if (state.mixedCurrencies) {
                 Text(
                     text = "Includes purchases in other currencies",
