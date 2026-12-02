@@ -147,8 +147,8 @@ Locally, with a JDK 17 and the Android SDK installed:
 The Releases page fills from this repository: **any** tag is published — `alpha` becomes the
 release `alpha`, `v1.1.0` becomes `v1.1.0` — and a push to `main` publishes the newest tag that
 has no release yet, or the version in `receiptguard.versionName` when every tag is already
-released. Nothing has to be tagged or built by hand: the workflow creates the tag and the release
-when they are missing and does nothing when they exist.
+released. Nothing has to be tagged or built by hand: one job decides, builds once, creates the
+release with `gh release create` and attaches the APK and AAB to it.
 
 The release carries the APK and the AAB and generates its notes, and the AAB is uploaded to Play
 as a draft when a service account is configured.

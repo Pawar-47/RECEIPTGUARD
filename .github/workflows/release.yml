@@ -15,25 +15,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  check:
-    name: Work out the version
+  # One job decides, builds once and publishes, so nothing depends on outputs from
+  # another job and no commit is ever built twice.
+  release:
+    name: Build and publish
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      version: ${{ steps.version.outputs.name }}
-      tag: ${{ steps.version.outputs.tag }}
-      code: ${{ steps.version.outputs.code }}
-      publish: ${{ steps.version.outputs.publish }}
+    timeout-minutes: 60
     steps:
       - name: Check out
         uses: actions/checkout@v4
         with:
-          # The tags are what a push to main looks at.
           fetch-depth: 0
 
       # A tag names the version. A push to main publishes the newest tag that has
-      # no release yet, and otherwise the version in `receiptguard.versionName`;
-      # when everything is already released nothing is built or published.
+      # no release yet, and the version in `receiptguard.versionName` when every
+      # tag is released; when nothing is left to publish the job stops here.
       - name: Work out the version
         id: version
         env:
@@ -43,64 +39,54 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
           set -e
-          publish=no
-          tag=""
+          published="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName --jq '.[].tagName' || true)"
+          tags="$(gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' || true)"
 
+          tag=""
           if [ "$REF_TYPE" = "tag" ]; then
             tag="$REF_NAME"
-            publish=yes
           else
             while IFS= read -r candidate; do
               [ -z "$candidate" ] && continue
-              if ! gh release view "$candidate" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              if ! printf '%s\n' "$published" | grep -Fxq -- "$candidate"; then
                 tag="$candidate"
-                publish=yes
                 break
               fi
-            done <<< "$(git for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags)"
+            done <<< "$tags"
 
-            if [ "$publish" = "no" ]; then
+            if [ -z "$tag" ]; then
               candidate="v$(grep -E '^receiptguard\.versionName=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')"
-              if ! gh release view "$candidate" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-                tag="$candidate"
-                publish=yes
-              fi
+              if ! printf '%s\n' "$published" | grep -Fxq -- "$candidate"; then tag="$candidate"; fi
             fi
           fi
 
-          name="${tag#v}"
-          echo "name=$name" >> "$GITHUB_OUTPUT"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "code=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
-          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          if [ -z "$tag" ]; then
+            echo "publish=no" >> "$GITHUB_OUTPUT"
+            echo "Every tag already has a release, so nothing is published." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          {
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+            echo "name=${tag#v}" >> "$GITHUB_OUTPUT"
+            echo "code=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+            echo "publish=yes" >> "$GITHUB_OUTPUT"
+          }
           {
             echo "### ReceiptGuard release"
             echo ""
-            echo "tag: \`$tag\`, version: \`$name\`, code: \`$BUILD_NUMBER\`, publish: \`$publish\`"
+            echo "- tag: \`$tag\`"
+            echo "- version: \`${tag#v}\`"
+            echo "- code: \`$BUILD_NUMBER\`"
+            echo "- already published: \`$(printf '%s' "$published" | tr '\n' ' ')\`"
+            echo "- tags in the repository: \`$(printf '%s' "$tags" | tr '\n' ' ')\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  release:
-    name: Build and publish
-    needs: check
-    if: needs.check.outputs.publish == 'yes'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - name: Check out
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-
       # The keystore and its passwords are repository secrets. Without them the
-      # release artifacts are still built, unsigned, so the run stays inspectable.
+      # release artifacts are signed with Android's standard debug key, which
+      # installs on a device; Play needs the real key.
       - name: Restore the signing key
+        if: steps.version.outputs.publish == 'yes'
         env:
           KEYSTORE_BASE64: ${{ secrets.RECEIPTGUARD_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.RECEIPTGUARD_STORE_PASSWORD }}
@@ -121,9 +107,10 @@ jobs:
           fi
 
       - name: Build the release
+        if: steps.version.outputs.publish == 'yes'
         env:
-          VERSION_NAME: ${{ needs.check.outputs.version }}
-          VERSION_CODE: ${{ needs.check.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
           set +e
           chmod +x ./gradlew
@@ -138,29 +125,41 @@ jobs:
           exit $status
 
       - name: Upload the APK and the bundle
+        if: steps.version.outputs.publish == 'yes'
         uses: actions/upload-artifact@v4
         with:
-          name: receiptguard-${{ needs.check.outputs.version }}
+          name: receiptguard-${{ steps.version.outputs.tag }}
           path: |
             app/build/outputs/apk/release/*.apk
             app/build/outputs/bundle/release/*.aab
           if-no-files-found: warn
 
-      # The release is attached to the tag itself — `alpha` stays `alpha` — so the
-      # Releases page lists exactly the tags that were made.
+      # `gh` creates the release for the tag — `alpha` stays `alpha` — and
+      # attaches the artifacts, so the Releases page lists every tag that needed one.
       - name: Publish the GitHub release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ needs.check.outputs.tag }}
-          target_commitish: ${{ github.sha }}
-          files: |
-            app/build/outputs/apk/release/*.apk
-            app/build/outputs/bundle/release/*.aab
-          generate_release_notes: true
-          fail_on_unmatched_files: false
+        if: steps.version.outputs.publish == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -e
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              app/build/outputs/apk/release/*.apk \
+              app/build/outputs/bundle/release/*.aab \
+              --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" \
+              app/build/outputs/apk/release/*.apk \
+              app/build/outputs/bundle/release/*.aab \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "$TAG" \
+              --generate-notes
+          fi
 
       - name: Check for a Play service account
         id: play
+        if: steps.version.outputs.publish == 'yes'
         env:
           SERVICE_ACCOUNT: ${{ secrets.RECEIPTGUARD_PLAY_SERVICE_ACCOUNT }}
         run: |
@@ -175,7 +174,7 @@ jobs:
       # A draft release is uploaded, so nothing reaches testers until it is published
       # in the Play Console.
       - name: Upload the bundle to the Play Console
-        if: steps.play.outputs.configured == 'yes'
+        if: steps.version.outputs.publish == 'yes' && steps.play.outputs.configured == 'yes'
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJson: /tmp/play-service-account.json
