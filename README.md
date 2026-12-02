@@ -127,10 +127,10 @@ com.receiptguard
 
 ## Building
 
-The repository builds on GitHub Actions (`.github/workflows/android.yml`): JDK 17, Gradle
-wrapper, `assembleDebug testDebugUnitTest assembleRelease`, with the debug APK and the unsigned
-release APK and bundle uploaded as workflow artifacts. Building the release on every push is what
-verifies minification and the keep rules.
+The repository builds on GitHub Actions (`.github/workflows/android.yml`) in two jobs that
+run side by side: `Debug build and tests` runs `assembleDebug testDebugUnitTest` and uploads
+the debug APK, while `Release build (minified)` runs `assembleRelease` and uploads the unsigned
+release APK, verifying minification and the keep rules without delaying the fast signal.
 
 Locally, with a JDK 17 and the Android SDK installed:
 
