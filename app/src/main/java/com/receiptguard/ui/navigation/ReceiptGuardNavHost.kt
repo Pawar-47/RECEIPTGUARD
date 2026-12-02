@@ -52,6 +52,9 @@ fun ReceiptGuardNavHost(
             HomeScreen(
                 onAddPurchase = openAddFlow,
                 onOpenPurchase = openPurchase,
+                onOpenPurchases = {
+                    navController.navigate(Routes.PURCHASES) { launchSingleTop = true }
+                },
                 onOpenDeadlines = { navController.navigate(Routes.DEADLINES) },
                 onOpenClaims = { navController.navigate(Routes.CLAIMS) },
                 onOpenSettings = openSettings,

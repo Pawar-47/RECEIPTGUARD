@@ -1,5 +1,6 @@
 package com.receiptguard.ui.screens.home
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -31,46 +33,36 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.receiptguard.core.util.Dates
 import com.receiptguard.core.util.Money
-import com.receiptguard.data.db.entity.ClaimEntity
 import com.receiptguard.data.db.entity.PurchaseEntity
 import com.receiptguard.domain.model.DeadlineType
-import com.receiptguard.ui.components.AmountText
-import com.receiptguard.ui.components.Avatar
 import com.receiptguard.ui.components.EmptyState
-import com.receiptguard.ui.components.ElevatedCard
-import com.receiptguard.ui.components.IconBubble
-import com.receiptguard.ui.components.IconLabelRow
-import com.receiptguard.ui.components.InsetGroup
 import com.receiptguard.ui.components.PillTone
 import com.receiptguard.ui.components.RoundIconButton
-import com.receiptguard.ui.components.SectionHeader
 import com.receiptguard.ui.components.StatusPill
 import com.receiptguard.ui.components.initialsOf
 import com.receiptguard.ui.icons.AppIcons
 import com.receiptguard.ui.theme.Dimens
-import com.receiptguard.ui.theme.DollarAmountSmallStyle
 import com.receiptguard.ui.theme.extended
 
 @Composable
 fun HomeScreen(
     onAddPurchase: () -> Unit,
     onOpenPurchase: (Long) -> Unit,
+    onOpenPurchases: () -> Unit,
     onOpenDeadlines: () -> Unit,
     onOpenClaims: () -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val latest = state.recent.firstOrNull()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
-        HomeHeader(
-            state = state,
-            onOpenSettings = onOpenSettings,
-        )
+        HomeHeader(onOpenSettings = onOpenSettings)
 
         if (state.isEmpty && !state.loading) {
             EmptyState(
@@ -85,29 +77,29 @@ fun HomeScreen(
                 modifier = Modifier.padding(
                     start = Dimens.pageMargin,
                     end = Dimens.pageMargin,
-                    top = Dimens.gutterMd,
+                    top = Dimens.gutterSm,
                     bottom = Dimens.section,
                 ),
-                verticalArrangement = Arrangement.spacedBy(Dimens.section),
+                verticalArrangement = Arrangement.spacedBy(Dimens.gutterXl),
             ) {
-                ProtectionOverview(state = state)
+                ProtectedValueCard(
+                    state = state,
+                    latest = latest,
+                    onOpenLatest = { latest?.let { onOpenPurchase(it.id) } },
+                )
+
                 NeedsAttention(
                     items = state.attention,
                     count = state.attentionCount,
                     onOpenPurchase = onOpenPurchase,
                     onOpenAll = onOpenDeadlines,
                 )
-                if (state.activeClaims.isNotEmpty()) {
-                    ActiveClaims(
-                        claims = state.activeClaims,
-                        count = state.openClaimCount,
-                        onOpenAll = onOpenClaims,
-                    )
-                }
+
                 RecentPurchases(
                     purchases = state.recent,
                     count = state.purchaseCount,
                     onOpenPurchase = onOpenPurchase,
+                    onOpenAll = onOpenPurchases,
                 )
             }
         }
@@ -115,38 +107,67 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeHeader(state: HomeViewModel.UiState, onOpenSettings: () -> Unit) {
+private fun HomeHeader(onOpenSettings: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = Dimens.pageMargin, vertical = Dimens.gutterSm),
+            .padding(horizontal = Dimens.pageMargin, vertical = Dimens.gutterLg),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(32.dp),
             ) {
-                Icon(
-                    AppIcons.lock,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = MaterialTheme.colorScheme.secondary,
-                )
-                Text(
-                    text = "Local vault · ${state.purchaseCount} items",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(AppIcons.shield, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
             }
             Text(
-                text = if (state.userName.isBlank()) "Hi there" else "Hi, ${state.userName}",
-                style = MaterialTheme.typography.headlineMedium,
+                text = "Protection",
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.border(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant,
+                    CircleShape,
+                ),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = Dimens.gutterMd, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        AppIcons.verified,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                        tint = MaterialTheme.extended.success,
+                    )
+                    Text(
+                        text = "On this device",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             RoundIconButton(
                 icon = AppIcons.settings,
                 label = "Settings",
@@ -156,97 +177,89 @@ private fun HomeHeader(state: HomeViewModel.UiState, onOpenSettings: () -> Unit)
     }
 }
 
-/**
- * The purchase summary, in the same card the rest of the app uses: an elevated surface,
- * a tinted icon, the amount in the foreground and one plain line of counts. No gradient and
- * no saturated block, so it reads as a summary rather than as an announcement.
- */
 @Composable
-private fun ProtectionOverview(state: HomeViewModel.UiState) {
-    ElevatedCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.gutterLg)) {
-        Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
-                ) {
-                    IconBubble(
-                        icon = AppIcons.shield,
-                        container = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                        content = MaterialTheme.colorScheme.primary,
-                        size = 44.dp,
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
-                        Text(
-                            text = "Protected value",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = Money.format(state.protectedMinor, state.currency),
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        if (state.mixedCurrencies) {
-                            Text(
-                                text = "Includes other currencies",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-                IconLabelRow(
-                    icon = AppIcons.verified,
-                    text = "On this device",
-                    tint = MaterialTheme.extended.success,
+private fun ProtectedValueCard(
+    state: HomeViewModel.UiState,
+    latest: PurchaseEntity?,
+    onOpenLatest: () -> Unit,
+) {
+    CardShell {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Protected value",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = Money.format(state.protectedMinor, state.currency),
+                    style = MaterialTheme.typography.displayMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
-                    SummaryTile(
-                        value = "${state.purchaseCount}",
-                        label = "Purchases",
-                        icon = AppIcons.purchases,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    SummaryTile(
-                        value = "${state.warrantyCount}",
-                        label = "Warranties",
-                        icon = AppIcons.verified,
-                        tint = MaterialTheme.extended.success,
-                        modifier = Modifier.weight(1f),
-                    )
+            if (latest != null) {
+                Surface(
+                    onClick = onOpenLatest,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(AppIcons.purchases, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text("Latest receipt", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
-                    SummaryTile(
-                        value = "${state.returnCount}",
-                        label = "Return windows",
-                        icon = AppIcons.deadlines,
-                        tint = MaterialTheme.extended.warning,
-                        modifier = Modifier.weight(1f),
-                    )
-                    SummaryTile(
-                        value = "${state.openClaimCount}",
-                        label = "Open claims",
-                        icon = AppIcons.claims,
-                        tint = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                MetricTile(
+                    value = "${state.purchaseCount}",
+                    label = "Purchases",
+                    icon = AppIcons.purchases,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                MetricTile(
+                    value = "${state.warrantyCount}",
+                    label = "Warranties",
+                    icon = AppIcons.verified,
+                    tint = MaterialTheme.extended.success,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                MetricTile(
+                    value = "${state.returnCount}",
+                    label = "Return windows",
+                    icon = AppIcons.deadlines,
+                    tint = MaterialTheme.extended.warning,
+                    modifier = Modifier.weight(1f),
+                )
+                MetricTile(
+                    value = "${state.openClaimCount}",
+                    label = "Open claims",
+                    icon = AppIcons.claims,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
 }
 
-/** One count of the summary: its own softly tinted tile, icon, value and label. */
+/** One metric of the summary: its icon, count and label on a quiet tonal tile. */
 @Composable
-private fun SummaryTile(
+private fun MetricTile(
     value: String,
     label: String,
     icon: ImageVector,
@@ -255,24 +268,25 @@ private fun SummaryTile(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        color = tint.copy(alpha = 0.10f),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
-            modifier = Modifier.padding(Dimens.gutterMd),
+            modifier = Modifier.padding(horizontal = Dimens.gutterMd, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
             ) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp), tint = tint)
-                Text(value, style = MaterialTheme.typography.titleMedium)
+                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = tint)
+                Text(value, style = MaterialTheme.typography.titleLarge)
             }
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -288,29 +302,46 @@ private fun NeedsAttention(
     onOpenPurchase: (Long) -> Unit,
     onOpenAll: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd)) {
-        SectionHeader(
-            title = "Needs attention",
-            trailing = when {
-                items.isEmpty() -> "All clear"
-                count == 1 -> "1 purchase"
-                else -> "$count purchases"
-            },
-            onTrailingClick = if (items.isEmpty()) null else onOpenAll,
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Needs attention",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Surface(
+                onClick = onOpenAll,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Text(
+                    text = if (items.isEmpty()) {
+                        "All clear"
+                    } else if (count == 1) {
+                        "1 purchase"
+                    } else {
+                        "$count purchases"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                )
+            }
+        }
+
         if (items.isEmpty()) {
-            ElevatedCard {
+            CardShell {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
                 ) {
-                    IconBubble(
-                        icon = AppIcons.checkCircle,
-                        container = MaterialTheme.extended.successContainer,
-                        content = MaterialTheme.extended.onSuccessContainer,
-                    )
+                    RoundIconTile(icon = AppIcons.checkCircle, tint = MaterialTheme.extended.success)
                     Column {
-                        Text("Nothing urgent", style = MaterialTheme.typography.titleSmall)
+                        Text("Nothing urgent", style = MaterialTheme.typography.titleMedium)
                         Text(
                             "No deadlines are closing in the next 45 days.",
                             style = MaterialTheme.typography.bodySmall,
@@ -327,72 +358,118 @@ private fun NeedsAttention(
     }
 }
 
-/**
- * One purchase, every alert it carries. A return window and a warranty for the same product
- * used to arrive as two identical-looking cards; they now share the card of their purchase
- * and each keeps its own countdown.
- */
 @Composable
 private fun AttentionCard(item: HomeViewModel.AttentionItem, onClick: () -> Unit) {
-    ElevatedCard(onClick = onClick) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(Dimens.gutterLg),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(Dimens.gutterLg)),
+    ) {
+        Column(
+            modifier = Modifier.padding(Dimens.gutterLg),
+            verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
             ) {
-                Avatar(initials = initialsOf(item.title), seed = item.title)
-                Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
-                    Text(
-                        text = item.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    InitialsTile(initials = initialsOf(item.title), seed = item.title)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = item.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = item.merchant,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(Dimens.gutterSm))
+                StatusPill(
+                    text = Dates.countdownShort(item.dueDate),
+                    tone = deadlineTone(item.daysLeft),
+                    icon = AppIcons.schedule,
+                )
+            }
+
+            // Return and warranty are counted apart: each row carries its own date and colour.
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(Dimens.gutterMd),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm),
+                ) {
+                    item.alerts.forEachIndexed { index, alert ->
+                        if (index > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp),
+                            ) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {}
+                            }
+                        }
+                        DeadlineRow(alert = alert)
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Covered · ${Money.format(item.amountMinor, item.currencyCode)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
+                ) {
+                    Icon(
+                        AppIcons.purchases,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        text = listOf(item.merchant, Money.format(item.amountMinor, item.currencyCode))
-                            .filter { it.isNotBlank() }
-                            .joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        text = "View receipt",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
-            Spacer(Modifier.width(Dimens.gutterSm))
-            StatusPill(
-                text = Dates.countdown(item.dueDate),
-                tone = deadlineTone(item.daysLeft),
-                icon = AppIcons.schedule,
-            )
-        }
-        Spacer(Modifier.height(Dimens.gutterMd))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-        Spacer(Modifier.height(Dimens.gutterSm))
-        Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
-            item.alerts.forEach { alert -> AttentionAlertRow(alert) }
-        }
-        Spacer(Modifier.height(Dimens.gutterMd))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            Text(
-                text = "View receipt",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
         }
     }
 }
 
 @Composable
-private fun AttentionAlertRow(alert: HomeViewModel.AttentionAlert) {
+private fun DeadlineRow(alert: HomeViewModel.AttentionAlert) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -406,21 +483,182 @@ private fun AttentionAlertRow(alert: HomeViewModel.AttentionAlert) {
             Icon(
                 deadlineIcon(alert.type),
                 contentDescription = null,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(18.dp),
                 tint = deadlineTint(alert.type),
             )
             Text(
                 text = deadlineLabel(alert),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        Spacer(Modifier.width(Dimens.gutterSm))
         StatusPill(
             text = Dates.countdownShort(alert.dueDate),
             tone = deadlineTone(alert.daysLeft),
         )
+    }
+}
+
+@Composable
+private fun RecentPurchases(
+    purchases: List<PurchaseEntity>,
+    count: Int,
+    onOpenPurchase: (Long) -> Unit,
+    onOpenAll: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Recent purchases",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Surface(
+                onClick = onOpenAll,
+                color = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.primary,
+                shape = CircleShape,
+            ) {
+                Text(
+                    text = "See all ($count)",
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = Dimens.gutterSm, vertical = Dimens.gutterXs),
+                )
+            }
+        }
+
+        Surface(
+            shape = RoundedCornerShape(Dimens.gutterLg),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(Dimens.gutterLg)),
+        ) {
+            Column {
+                purchases.forEachIndexed { index, purchase ->
+                    if (index > 0) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                            modifier = Modifier.padding(horizontal = Dimens.gutterMd),
+                        )
+                    }
+                    RecentPurchaseRow(purchase = purchase, onClick = { onOpenPurchase(purchase.id) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentPurchaseRow(purchase: PurchaseEntity, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(Dimens.gutterMd),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RoundIconTile(icon = AppIcons.purchases, tint = MaterialTheme.colorScheme.primary)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = purchase.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = listOf(purchase.merchantName, Dates.format(purchase.purchaseDate))
+                            .filter { it.isNotBlank() }
+                            .joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
+            ) {
+                Text(
+                    text = Money.format(purchase.totalAmountMinor, purchase.currencyCode),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Icon(
+                    AppIcons.chevronRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.outline,
+                )
+            }
+        }
+    }
+}
+
+/** The white, outlined card that carries the home sections. */
+@Composable
+private fun CardShell(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp)),
+    ) {
+        Column(
+            modifier = Modifier.padding(Dimens.gutterLg),
+            verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun InitialsTile(initials: String, seed: String) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = Modifier.size(40.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(text = initials, style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
+private fun RoundIconTile(icon: ImageVector, tint: Color) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = tint,
+        modifier = Modifier.size(40.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
@@ -432,24 +670,17 @@ private fun deadlineLabel(alert: HomeViewModel.AttentionAlert): String = when (a
     else -> "${alert.type.label} · ${Dates.formatShort(alert.dueDate)}"
 }
 
-/** Amber for a return window, the accent for coverage: two kinds, always with their label. */
+/** Amber for a return window, sage for coverage: two kinds, always with their label. */
 @Composable
 private fun deadlineTint(type: DeadlineType) = when (type) {
     DeadlineType.RETURN -> MaterialTheme.extended.warning
-    DeadlineType.WARRANTY, DeadlineType.EXTENDED_WARRANTY -> MaterialTheme.colorScheme.primary
+    DeadlineType.WARRANTY, DeadlineType.EXTENDED_WARRANTY -> MaterialTheme.extended.success
     else -> MaterialTheme.colorScheme.onSurfaceVariant
-}
-
-/** Soft green while there is time, amber when it is close, red once it has passed. */
-private fun deadlineTone(daysLeft: Long): PillTone = when {
-    daysLeft < 0 -> PillTone.Urgent
-    daysLeft <= 14 -> PillTone.Warning
-    else -> PillTone.Success
 }
 
 private fun deadlineIcon(type: DeadlineType): ImageVector = when (type) {
     DeadlineType.RETURN -> AppIcons.schedule
-    DeadlineType.WARRANTY, DeadlineType.EXTENDED_WARRANTY -> AppIcons.shield
+    DeadlineType.WARRANTY, DeadlineType.EXTENDED_WARRANTY -> AppIcons.verified
     DeadlineType.REPAIR -> AppIcons.claims
     DeadlineType.REPLACEMENT -> AppIcons.restore
     DeadlineType.SUBSCRIPTION_RENEWAL -> AppIcons.notifications
@@ -457,128 +688,9 @@ private fun deadlineIcon(type: DeadlineType): ImageVector = when (type) {
     DeadlineType.CUSTOM -> AppIcons.calendar
 }
 
-@Composable
-private fun ActiveClaims(claims: List<ClaimEntity>, count: Int, onOpenAll: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd)) {
-        SectionHeader(
-            title = "Active claims",
-            trailing = if (count == 1) "1 open" else "$count open",
-            onTrailingClick = onOpenAll,
-        )
-        InsetGroup {
-            claims.forEach { claim ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(Dimens.gutterLg),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        IconBubble(
-                            icon = AppIcons.claims,
-                            container = MaterialTheme.colorScheme.surfaceContainer,
-                            content = MaterialTheme.colorScheme.onSurface,
-                            size = 44.dp,
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
-                            Text(
-                                text = claim.type.label,
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                            Text(
-                                text = if (claim.referenceNumber.isBlank()) {
-                                    "Opened ${Dates.formatShort(claim.openedDate)}"
-                                } else {
-                                    "Ref ${claim.referenceNumber}"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    StatusPill(text = claim.status.label, tone = PillTone.Neutral)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RecentPurchases(
-    purchases: List<PurchaseEntity>,
-    count: Int,
-    onOpenPurchase: (Long) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd)) {
-        SectionHeader(title = "Recent purchases", trailing = "See all $count")
-        InsetGroup {
-            purchases.forEachIndexed { index, purchase ->
-                if (index > 0) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                        modifier = Modifier.padding(start = Dimens.gutterLg),
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(Dimens.gutterLg),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Avatar(initials = initialsOf(purchase.title), seed = purchase.title)
-                        Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
-                            Text(
-                                text = purchase.title,
-                                style = MaterialTheme.typography.titleSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = listOf(purchase.merchantName, Dates.format(purchase.purchaseDate))
-                                    .filter { it.isNotBlank() }
-                                    .joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(Dimens.gutterSm))
-                    AmountText(
-                        amountMinor = purchase.totalAmountMinor,
-                        currencyCode = purchase.currencyCode,
-                        style = DollarAmountSmallStyle,
-                    )
-                }
-            }
-            if (purchases.isNotEmpty()) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(Dimens.gutterLg),
-                ) {
-                    Surface(
-                        onClick = { onOpenPurchase(purchases.first().id) },
-                        color = androidx.compose.ui.graphics.Color.Transparent,
-                        contentColor = MaterialTheme.colorScheme.primary,
-                    ) {
-                        Text("Open latest receipt", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-            }
-        }
-    }
+/** Soft green while there is time, amber when it is close, red once it has passed. */
+private fun deadlineTone(daysLeft: Long): PillTone = when {
+    daysLeft < 0 -> PillTone.Urgent
+    daysLeft <= 14 -> PillTone.Warning
+    else -> PillTone.Success
 }

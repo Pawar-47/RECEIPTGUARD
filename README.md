@@ -118,6 +118,9 @@ com.receiptguard
   share one card, and each alert keeps its own countdown.
 - **The purchase summary is the standard card.** An elevated surface with a tinted icon, the
   amount in the foreground and one line of counts: no gradient and no saturated block.
+- **Home reads like a vault.** "Protection" with an "On this device" pill, the protected value with
+  a latest-receipt action and four metric tiles, and each attention card breaks its coverage down
+  into a return row and a warranty row with their own dates and countdowns.
 - **The launcher icon is a receipt with a shield and a check.** Silver on graphite, with a
   teal shield over the receipt's lower half and a themed (monochrome) variant for Android 13.
 - **Reminders are reconciled, never trusted.** Every sync deletes a deadline's reminders and
