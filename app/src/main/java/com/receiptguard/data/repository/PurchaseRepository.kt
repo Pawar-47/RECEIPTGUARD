@@ -61,6 +61,15 @@ class PurchaseRepository @Inject constructor(
 
     fun observePurchases(): Flow<List<PurchaseEntity>> = purchaseDao.observeActive()
 
+    /** The active purchases with their products, so one receipt stays one purchase. */
+    fun observePurchasesWithItems(): Flow<List<com.receiptguard.data.db.entity.PurchaseWithItems>> =
+        purchaseDao.observeActiveWithItems()
+
+    fun observeRecentWithItems(
+        limit: Int = 3,
+    ): Flow<List<com.receiptguard.data.db.entity.PurchaseWithItems>> =
+        purchaseDao.observeRecentWithItems(limit)
+
     fun observeSummaries(): Flow<List<com.receiptguard.data.db.model.PurchaseSummary>> =
         purchaseDao.observeSummaries(
             activeStatus = DeadlineStatus.ACTIVE.name,

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.receiptguard.data.db.entity.ClaimEntity
 import com.receiptguard.data.db.entity.DeadlineWithPurchase
 import com.receiptguard.data.db.entity.PurchaseEntity
+import com.receiptguard.data.db.entity.PurchaseItemEntity
 import com.receiptguard.data.repository.DeadlineRepository
 import com.receiptguard.data.repository.ProtectionRepository
 import com.receiptguard.data.repository.PurchaseRepository
@@ -37,6 +38,13 @@ class HomeViewModel @Inject constructor(
         private const val ATTENTION_CARDS = 4
     }
 
+    /** One product of a receipt, with the price printed for it. */
+    data class ProductLine(
+        val name: String,
+        val quantity: Double,
+        val totalMinor: Long,
+    )
+
     /** One deadline of a purchase: a return window, a warranty, a repair and so on. */
     data class AttentionAlert(
         val deadlineId: Long,
@@ -54,14 +62,24 @@ class HomeViewModel @Inject constructor(
         val purchaseId: Long,
         val title: String,
         val merchant: String,
+        val purchaseDate: LocalDate,
+        val reference: String,
         val amountMinor: Long,
         val currencyCode: String,
+        /** Every product bought on the receipt, so a three-product receipt stays one entry. */
+        val products: List<ProductLine>,
         val alerts: List<AttentionAlert>,
     ) {
         val nextAlert: AttentionAlert get() = alerts.first()
         val dueDate: LocalDate get() = nextAlert.dueDate
         val daysLeft: Long get() = nextAlert.daysLeft
     }
+
+    /** A receipt in the recent list: the purchase itself and the products it carries. */
+    data class RecentPurchase(
+        val purchase: PurchaseEntity,
+        val products: List<ProductLine>,
+    )
 
     data class UiState(
         val loading: Boolean = true,
@@ -76,17 +94,19 @@ class HomeViewModel @Inject constructor(
         val attention: List<AttentionItem> = emptyList(),
         val attentionCount: Int = 0,
         val activeClaims: List<ClaimEntity> = emptyList(),
-        val recent: List<PurchaseEntity> = emptyList(),
+        val recent: List<RecentPurchase> = emptyList(),
     ) {
         val isEmpty: Boolean get() = purchaseCount == 0
     }
 
-    private val purchases = purchaseRepository.observePurchases()
+    // A receipt is one row whatever it contains: its products are read with it, never instead
+    // of it, so three products on one receipt are still one purchase in every count.
+    private val purchases = purchaseRepository.observePurchasesWithItems()
     private val deadlines = deadlineRepository.observeActive()
     private val settings = settingsRepository.settings
     private val warrantyCount = protectionRepository.observeWarrantyCount()
     private val openClaims = protectionRepository.observeOpenClaims()
-    private val recent = purchaseRepository.observeRecent(3)
+    private val recent = purchaseRepository.observeRecentWithItems(3)
 
     private data class Overview(
         val userName: String,
@@ -103,32 +123,39 @@ class HomeViewModel @Inject constructor(
         val warrantyCount: Int,
         val openClaimCount: Int,
         val claims: List<ClaimEntity>,
-        val recent: List<PurchaseEntity>,
+        val recent: List<RecentPurchase>,
     )
 
     val state: StateFlow<UiState> =
         combine(
-            combine(settings, purchases, deadlines) { settingsValue, purchaseList, deadlineList ->
-                val attention = buildAttention(deadlineList)
+            combine(settings, purchases, deadlines) { settingsValue, receipts, deadlineList ->
+                val productsByPurchase = receipts.associate { receipt ->
+                    receipt.purchase.id to productsOf(receipt.items)
+                }
+                val attention = buildAttention(deadlineList, productsByPurchase)
                 Overview(
                     userName = settingsValue.userName,
                     currency = settingsValue.defaultCurrency,
-                    purchaseCount = purchaseList.size,
-                    protectedMinor = purchaseList
-                        .filter { it.currencyCode == settingsValue.defaultCurrency }
-                        .sumOf { it.totalAmountMinor },
-                    mixedCurrencies = purchaseList.any { it.currencyCode != settingsValue.defaultCurrency },
+                    purchaseCount = receipts.size,
+                    protectedMinor = receipts
+                        .filter { it.purchase.currencyCode == settingsValue.defaultCurrency }
+                        .sumOf { it.purchase.totalAmountMinor },
+                    mixedCurrencies = receipts.any {
+                        it.purchase.currencyCode != settingsValue.defaultCurrency
+                    },
                     returnCount = deadlineList.count { it.deadline.type == DeadlineType.RETURN },
                     attention = attention,
                     attentionCount = attention.size,
                 )
             },
-            combine(warrantyCount, openClaims, recent) { warranties, claims, recentPurchases ->
+            combine(warrantyCount, openClaims, recent) { warranties, claims, recentReceipts ->
                 Protection(
                     warrantyCount = warranties,
                     openClaimCount = claims.size,
                     claims = claims.take(2),
-                    recent = recentPurchases,
+                    recent = recentReceipts.map { receipt ->
+                        RecentPurchase(receipt.purchase, productsOf(receipt.items))
+                    },
                 )
             },
         ) { overview, protection ->
@@ -158,7 +185,10 @@ class HomeViewModel @Inject constructor(
      * close, and then every one of its deadlines is shown: a product three days from its return
      * deadline still says when its warranty ends, even if that is a year away.
      */
-    private fun buildAttention(items: List<DeadlineWithPurchase>): List<AttentionItem> {
+    private fun buildAttention(
+        items: List<DeadlineWithPurchase>,
+        productsByPurchase: Map<Long, List<ProductLine>>,
+    ): List<AttentionItem> {
         val today = LocalDate.now(clock)
 
         val alertsByPurchase = items.mapNotNull { row ->
@@ -174,7 +204,7 @@ class HomeViewModel @Inject constructor(
             valueTransform = { (_, alert) -> alert },
         )
 
-        // The purchase row itself is needed for the card's title and amount.
+        // The purchase row itself is needed for the card's title, total and reference.
         val purchasesById = items.mapNotNull { it.purchase }.associateBy { it.id }
 
         return alertsByPurchase
@@ -185,12 +215,34 @@ class HomeViewModel @Inject constructor(
                     purchaseId = purchaseId,
                     title = purchase.title,
                     merchant = purchase.merchantName,
+                    purchaseDate = purchase.purchaseDate,
+                    reference = purchase.orderNumber,
                     amountMinor = purchase.totalAmountMinor,
                     currencyCode = purchase.currencyCode,
+                    products = productsByPurchase[purchaseId].orEmpty(),
                     alerts = alerts.sortedBy { it.daysLeft },
                 )
             }
             .sortedBy { it.daysLeft }
             .take(ATTENTION_CARDS)
     }
+
+    /**
+     * The products of one receipt, in the order they were read. A line that carries only a unit
+     * price is multiplied out, so every product shows what it cost without changing the total.
+     */
+    private fun productsOf(items: List<PurchaseItemEntity>): List<ProductLine> =
+        items.filter { it.name.isNotBlank() }
+            .sortedBy { it.position }
+            .map { item ->
+                ProductLine(
+                    name = item.name.trim(),
+                    quantity = item.quantity,
+                    totalMinor = if (item.totalMinor != 0L) {
+                        item.totalMinor
+                    } else {
+                        (item.unitPriceMinor * item.quantity).toLong()
+                    },
+                )
+            }
 }

@@ -11,6 +11,7 @@ import com.receiptguard.data.db.entity.AttachmentEntity
 import com.receiptguard.data.db.entity.ClaimEntity
 import com.receiptguard.data.db.entity.DeadlineEntity
 import com.receiptguard.data.db.entity.PurchaseEntity
+import com.receiptguard.data.db.entity.PurchaseItemEntity
 import com.receiptguard.data.db.entity.ReceiptDocumentEntity
 import com.receiptguard.data.db.entity.WarrantyEntity
 import com.receiptguard.data.repository.DeadlineRepository
@@ -49,6 +50,8 @@ class PurchaseDetailsViewModel @Inject constructor(
     data class UiState(
         val loading: Boolean = true,
         val purchase: PurchaseEntity? = null,
+        /** Every product on the receipt, each with the price printed for it. */
+        val items: List<PurchaseItemEntity> = emptyList(),
         val deadlines: List<DeadlineRow> = emptyList(),
         val warranties: List<WarrantyEntity> = emptyList(),
         val claims: List<ClaimEntity> = emptyList(),
@@ -70,8 +73,9 @@ class PurchaseDetailsViewModel @Inject constructor(
         protectionRepository.observeWarranties(purchaseId),
         purchaseRepository.observeDocuments(purchaseId),
         purchaseRepository.observeAttachments(purchaseId),
-    ) { deadlines, warranties, documents, attachments ->
-        ProtectionLists(deadlines, warranties, documents, attachments)
+        purchaseRepository.observeItems(purchaseId),
+    ) { deadlines, warranties, documents, attachments, items ->
+        ProtectionLists(deadlines, warranties, documents, attachments, items)
     }
 
     private data class ProtectionLists(
@@ -79,6 +83,7 @@ class PurchaseDetailsViewModel @Inject constructor(
         val warranties: List<WarrantyEntity>,
         val documents: List<ReceiptDocumentEntity>,
         val attachments: List<AttachmentEntity>,
+        val items: List<PurchaseItemEntity>,
     )
 
     val state: StateFlow<UiState> = combine(
@@ -90,6 +95,7 @@ class PurchaseDetailsViewModel @Inject constructor(
         UiState(
             loading = false,
             purchase = purchase,
+            items = lists.items.sortedBy { it.position },
             deadlines = lists.deadlines
                 .filter { it.status == com.receiptguard.domain.model.DeadlineStatus.ACTIVE }
                 .sortedBy { it.dueDate }

@@ -13,6 +13,7 @@ import com.receiptguard.data.db.entity.MerchantEntity
 import com.receiptguard.data.db.entity.PurchaseEntity
 import com.receiptguard.data.db.entity.PurchaseFull
 import com.receiptguard.data.db.entity.PurchaseItemEntity
+import com.receiptguard.data.db.entity.PurchaseWithItems
 import com.receiptguard.data.db.entity.ReceiptDocumentEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -53,6 +54,16 @@ interface PurchaseDao {
 
     @Query("SELECT * FROM purchases WHERE isArchived = 0 ORDER BY updatedAt DESC LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<PurchaseEntity>>
+
+    // One receipt is one purchase, whatever it contains: these keep its products with it.
+
+    @Transaction
+    @Query("SELECT * FROM purchases WHERE isArchived = 0 ORDER BY purchaseDate DESC, id DESC")
+    fun observeActiveWithItems(): Flow<List<PurchaseWithItems>>
+
+    @Transaction
+    @Query("SELECT * FROM purchases WHERE isArchived = 0 ORDER BY updatedAt DESC LIMIT :limit")
+    fun observeRecentWithItems(limit: Int): Flow<List<PurchaseWithItems>>
 
     /**
      * The list screen needs each purchase with its next return window, its furthest warranty

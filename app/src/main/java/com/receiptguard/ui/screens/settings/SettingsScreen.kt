@@ -15,9 +15,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -37,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -47,7 +51,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.receiptguard.core.util.Dates
 import com.receiptguard.domain.model.ThemeMode
 import com.receiptguard.ui.components.CURRENCY_CHOICES
-import com.receiptguard.ui.components.IconBubble
 import com.receiptguard.ui.components.InsetGroup
 import com.receiptguard.ui.components.PillTone
 import com.receiptguard.ui.components.ScreenHeader
@@ -84,30 +87,13 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(Dimens.gutterLg),
         ) {
             InsetGroup {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(Dimens.gutterLg),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
-                ) {
-                    IconBubble(
-                        icon = AppIcons.person,
-                        container = MaterialTheme.colorScheme.primary,
-                        content = MaterialTheme.colorScheme.onPrimary,
-                    )
-                    OutlinedTextField(
-                        value = nameDraft,
-                        onValueChange = {
-                            nameDraft = it
-                            viewModel.setUserName(it)
-                        },
-                        label = { Text("Your name") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
-                    )
-                }
+                NameField(
+                    value = nameDraft,
+                    onValueChange = {
+                        nameDraft = it
+                        viewModel.setUserName(it)
+                    },
+                )
             }
 
             SectionLabel("Appearance")
@@ -256,22 +242,31 @@ fun SettingsScreen(
 
             SectionLabel("Data")
             InsetGroup {
-                RowItem(
-                    icon = AppIcons.store,
-                    title = "Default currency",
-                    subtitle = settings.defaultCurrency,
-                    trailing = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
-                            CURRENCY_CHOICES.take(4).forEach { code ->
-                                SelectablePill(
-                                    label = code,
-                                    selected = settings.defaultCurrency == code,
-                                    onClick = { viewModel.setCurrency(code) },
-                                )
-                            }
+                // The currency is chosen from a menu, so its label keeps the width it needs:
+                // a row of pills beside the label squeezed it into one word per line.
+                Box {
+                    var currencyMenu by remember { mutableStateOf(false) }
+                    RowItem(
+                        icon = AppIcons.store,
+                        title = "Default currency",
+                        subtitle = "Totals and prices are read in ${settings.defaultCurrency}",
+                        onClick = { currencyMenu = true },
+                    )
+                    DropdownMenu(
+                        expanded = currencyMenu,
+                        onDismissRequest = { currencyMenu = false },
+                    ) {
+                        CURRENCY_CHOICES.forEach { code ->
+                            DropdownMenuItem(
+                                text = { Text(code) },
+                                onClick = {
+                                    viewModel.setCurrency(code)
+                                    currencyMenu = false
+                                },
+                            )
                         }
-                    },
-                )
+                    }
+                }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                 RowItem(
                     icon = AppIcons.upload,
@@ -489,6 +484,60 @@ private fun formatTime(hour: Int, minute: Int): String {
     }
     val suffix = if (hour >= 12) "PM" else "AM"
     return "%d:%02d %s".format(displayHour, minute, suffix)
+}
+
+/**
+ * The name is one line of text in an inset row, like the rest of the settings: a label above a
+ * single line, rather than a tall outlined box that doubles the height of the card.
+ */
+@Composable
+private fun NameField(value: String, onValueChange: (String) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Dimens.gutterLg, vertical = Dimens.gutterMd),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            AppIcons.person,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = "Your name",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                textStyle = MaterialTheme.typography.titleSmall.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                decorationBox = { innerTextField ->
+                    Box {
+                        if (value.isEmpty()) {
+                            Text(
+                                text = "Add your name",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        innerTextField()
+                    }
+                },
+            )
+        }
+    }
 }
 
 @Composable

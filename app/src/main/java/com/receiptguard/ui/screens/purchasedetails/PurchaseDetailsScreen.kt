@@ -36,6 +36,7 @@ import com.receiptguard.core.util.Dates
 import com.receiptguard.core.util.Money
 import com.receiptguard.ui.components.DateField
 import com.receiptguard.data.db.entity.ActivityEventEntity
+import com.receiptguard.data.db.entity.PurchaseItemEntity
 import com.receiptguard.domain.model.ClaimStatus
 import com.receiptguard.domain.model.WarrantyType
 import com.receiptguard.ui.components.Avatar
@@ -163,6 +164,72 @@ fun PurchaseDetailsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+
+            // One receipt, whatever it holds: its products keep their own prices, and the card
+            // above keeps the transaction total.
+            if (state.items.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (state.items.size == 1) "Product" else "Products",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = "${state.items.size} on this receipt",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    InsetGroup {
+                        state.items.forEachIndexed { index, item ->
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                    modifier = Modifier.padding(start = Dimens.gutterLg),
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(Dimens.gutterLg),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
+                                ) {
+                                    Text(
+                                        text = item.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (item.quantity != 1.0) {
+                                        Text(
+                                            text = "Quantity ${quantityText(item.quantity)}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(Dimens.gutterMd))
+                                Text(
+                                    text = Money.format(
+                                        itemAmountMinor(item),
+                                        purchase.currencyCode,
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -483,6 +550,14 @@ private fun deletionSummary(state: PurchaseDetailsViewModel.UiState): String = b
 
 private fun count(value: Int, singular: String, plural: String = "${singular}s"): String =
     if (value == 1) "$value $singular" else "$value $plural"
+
+/** A product with only a unit price still shows what it cost; the total is never changed. */
+private fun itemAmountMinor(item: PurchaseItemEntity): Long =
+    if (item.totalMinor != 0L) item.totalMinor else (item.unitPriceMinor * item.quantity).toLong()
+
+/** "1", "2", "1.5": a whole quantity carries no decimal point. */
+private fun quantityText(quantity: Double): String =
+    if (quantity % 1.0 == 0.0) quantity.toLong().toString() else quantity.toString()
 
 @Composable
 private fun AddWarrantyDialog(

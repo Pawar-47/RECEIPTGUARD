@@ -55,7 +55,7 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val latest = state.recent.firstOrNull()
+    val latest = state.recent.firstOrNull()?.purchase
 
     Column(
         modifier = Modifier
@@ -383,8 +383,8 @@ private fun AttentionCard(item: HomeViewModel.AttentionItem, onClick: () -> Unit
             modifier = Modifier.padding(Dimens.gutterLg),
             verticalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
         ) {
-            // The product, then its merchant: the countdowns live in the rows below, so
-            // nothing repeats a deadline in the header.
+            // The product, then where and when it was bought: the countdowns live in the rows
+            // below, so nothing repeats a deadline in the header.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
@@ -399,12 +399,61 @@ private fun AttentionCard(item: HomeViewModel.AttentionItem, onClick: () -> Unit
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = item.merchant,
+                        text = listOf(
+                            item.merchant,
+                            Dates.format(item.purchaseDate),
+                            item.reference.takeIf { it.isNotBlank() }?.let { "#$it" }.orEmpty(),
+                        ).filter { it.isNotBlank() }.joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+            }
+
+            // A receipt with more than one product says so here: the products stay one purchase,
+            // and each line keeps the price printed for it.
+            if (item.products.size > 1) {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
+                    Text(
+                        text = "${item.products.size} products on this receipt",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    item.products.take(3).forEach { product ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = if (product.quantity > 1.0) {
+                                    "${product.quantity.toInt()} × ${product.name}"
+                                } else {
+                                    product.name
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(Modifier.width(Dimens.gutterMd))
+                            Text(
+                                text = Money.format(product.totalMinor, item.currencyCode),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (item.products.size > 3) {
+                        Text(
+                            text = "+${item.products.size - 3} more on this receipt",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
 
@@ -443,7 +492,7 @@ private fun AttentionCard(item: HomeViewModel.AttentionItem, onClick: () -> Unit
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Covered · ${Money.format(item.amountMinor, item.currencyCode)}",
+                    text = "Total ${Money.format(item.amountMinor, item.currencyCode)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -504,7 +553,7 @@ private fun DeadlineRow(alert: HomeViewModel.AttentionAlert) {
 
 @Composable
 private fun RecentPurchases(
-    purchases: List<PurchaseEntity>,
+    purchases: List<HomeViewModel.RecentPurchase>,
     count: Int,
     onOpenPurchase: (Long) -> Unit,
     onOpenAll: () -> Unit,
@@ -550,7 +599,11 @@ private fun RecentPurchases(
                             modifier = Modifier.padding(horizontal = Dimens.gutterMd),
                         )
                     }
-                    RecentPurchaseRow(purchase = purchase, onClick = { onOpenPurchase(purchase.id) })
+                    RecentPurchaseRow(
+                        purchase = purchase.purchase,
+                        products = purchase.products,
+                        onClick = { onOpenPurchase(purchase.purchase.id) },
+                    )
                 }
             }
         }
@@ -558,7 +611,11 @@ private fun RecentPurchases(
 }
 
 @Composable
-private fun RecentPurchaseRow(purchase: PurchaseEntity, onClick: () -> Unit) {
+private fun RecentPurchaseRow(
+    purchase: PurchaseEntity,
+    products: List<HomeViewModel.ProductLine>,
+    onClick: () -> Unit,
+) {
     Surface(
         onClick = onClick,
         color = Color.Transparent,
@@ -586,9 +643,12 @@ private fun RecentPurchaseRow(purchase: PurchaseEntity, onClick: () -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = listOf(purchase.merchantName, Dates.format(purchase.purchaseDate))
-                            .filter { it.isNotBlank() }
-                            .joinToString(" · "),
+                        // A receipt of three products reads as one purchase with three.
+                        text = listOf(
+                            if (products.size > 1) "${products.size} products" else "",
+                            purchase.merchantName,
+                            Dates.format(purchase.purchaseDate),
+                        ).filter { it.isNotBlank() }.joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

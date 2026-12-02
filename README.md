@@ -91,6 +91,9 @@ com.receiptguard
 - **A receipt adds up.** Subtotal plus tax must equal the total, and only when a 0 read as an 8
   or the other way round makes them add up is the reading used — and it is shown in the review.
   Two readings that both add up are ambiguous, so the receipt is left as read.
+- **A multi-product receipt is one purchase.** The products of one receipt are its lines,
+  each with its own price, and the receipt keeps the transaction total: three products bought
+  together are never three purchases in the counts or the protected value.
 - **The same receipt is saved once.** A photograph taken again or read again is matched on the
   shop, the day, the amount and the printed reference, so a second scan offers the saved
   purchase instead of adding a duplicate; its prompt has three actions — open the saved receipt,
@@ -116,7 +119,8 @@ com.receiptguard
 - **One pill component.** `StatusPill` and `SelectablePill` keep every chip centred, single-line and
   the same height, so a long label shortens with an ellipsis instead of breaking the chip.
 - **One purchase, one attention card.** A return window and a warranty for the same product
-  share one card, and each alert keeps its own countdown — the card's header never repeats a date.
+  share one card; its products stay one receipt with their own prices and one total, and each
+  alert keeps its own countdown — the card's header never repeats a date.
 - **Colour means status, not decoration.** Product names, counts, icons and dates stay neutral;
   soft green, soft amber and restrained red appear only on the time left before a deadline, so an
   ordinary label is never a coloured badge.
