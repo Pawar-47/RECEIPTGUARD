@@ -25,6 +25,8 @@ data class ExtendedColors(
     val onSuccessContainer: Color,
     val urgentContainer: Color,
     val onUrgentContainer: Color,
+    val accentSurface: Color,
+    val onAccentSurface: Color,
 )
 
 val LightExtendedColors = ExtendedColors(
@@ -42,6 +44,8 @@ val LightExtendedColors = ExtendedColors(
     onSuccessContainer = LightOnSuccessContainer,
     urgentContainer = LightErrorContainer,
     onUrgentContainer = LightOnErrorContainer,
+    accentSurface = LightAccentSurface,
+    onAccentSurface = LightOnAccentSurface,
 )
 
 val DarkExtendedColors = ExtendedColors(
@@ -59,6 +63,8 @@ val DarkExtendedColors = ExtendedColors(
     onSuccessContainer = DarkOnSuccessContainer,
     urgentContainer = DarkErrorContainer,
     onUrgentContainer = DarkOnErrorContainer,
+    accentSurface = DarkAccentSurface,
+    onAccentSurface = DarkOnAccentSurface,
 )
 
 val LocalExtendedColors = staticCompositionLocalOf { LightExtendedColors }

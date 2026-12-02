@@ -66,6 +66,9 @@ val LightOutlineVariant = Color(0xFFC6C6CC)
 val LightInverseSurface = Color(0xFF2E3034)
 val LightInverseOnSurface = Color(0xFFF0F0F5)
 val LightInversePrimary = Color(0xFFADC6FF)
+// The soft blue field that gives Home its character: visible, never saturated.
+val LightAccentSurface = Color(0xFFE6EFFB)
+val LightOnAccentSurface = Color(0xFF1C4A78)
 
 // Dark
 val DarkPrimary = Color(0xFFADC6FF)
@@ -114,4 +117,6 @@ val DarkOutlineVariant = Color(0xFF414755)
 val DarkInverseSurface = Color(0xFFE2E2E7)
 val DarkInverseOnSurface = Color(0xFF2E3034)
 val DarkInversePrimary = Color(0xFF005BC1)
+val DarkAccentSurface = Color(0xFF182433)
+val DarkOnAccentSurface = Color(0xFFA8C6E6)
 

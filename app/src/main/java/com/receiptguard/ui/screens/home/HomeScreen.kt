@@ -126,9 +126,8 @@ private fun HomeHeader(onOpenSettings: () -> Unit) {
         ) {
             Surface(
                 shape = CircleShape,
-                // A soft tint of the brand blue: an emblem with character, not a status and
-                // never the flat black it was.
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                // A soft blue field with the brand shield: character, never a flat black chip.
+                color = MaterialTheme.extended.accentSurface,
                 contentColor = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(32.dp),
             ) {
@@ -149,13 +148,13 @@ private fun HomeHeader(onOpenSettings: () -> Unit) {
         ) {
             Surface(
                 shape = CircleShape,
-                // A whisper of blue behind the device's own state, so the row has colour
+                // The same soft blue as the shield, so the device's own state has colour
                 // without turning the label into a badge.
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.07f),
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.extended.accentSurface,
+                contentColor = MaterialTheme.extended.onAccentSurface,
                 modifier = Modifier.border(
                     1.dp,
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
                     CircleShape,
                 ),
             ) {
@@ -173,7 +172,7 @@ private fun HomeHeader(onOpenSettings: () -> Unit) {
                     Text(
                         text = "On this device",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.extended.onAccentSurface,
                     )
                 }
             }
@@ -195,10 +194,10 @@ private fun ProtectedValueCard(
     onOpenDeadlines: (String?) -> Unit,
     onOpenClaims: () -> Unit,
 ) {
-    // A faint blue wash, so the summary reads as the vault's own card rather than a blank one.
+    // The soft blue field of the Home screen, so the summary's own card leads it.
     CardShell(
         onClick = onOpenValue,
-        container = MaterialTheme.colorScheme.primary.copy(alpha = 0.05f),
+        container = MaterialTheme.extended.accentSurface,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -206,11 +205,22 @@ private fun ProtectedValueCard(
             verticalAlignment = Alignment.Top,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "Protected value",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
+                ) {
+                    Icon(
+                        AppIcons.shield,
+                        contentDescription = null,
+                        modifier = Modifier.size(13.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = "Protected value",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.extended.onAccentSurface,
+                    )
+                }
                 Text(
                     text = Money.format(state.protectedMinor, state.currency),
                     style = MaterialTheme.typography.displayMedium,
@@ -221,9 +231,9 @@ private fun ProtectedValueCard(
                 Surface(
                     onClick = onOpenLatest,
                     shape = CircleShape,
-                    // A light blue action, rather than a grey label that read as disabled.
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                    contentColor = MaterialTheme.colorScheme.primary,
+                    // The same soft blue action, rather than a grey label that read as disabled.
+                    color = MaterialTheme.extended.accentSurface,
+                    contentColor = MaterialTheme.extended.onAccentSurface,
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
@@ -315,14 +325,14 @@ private fun MetricTile(
             onClick = onClick,
             modifier = modifier,
             shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ) { body() }
     } else {
         Surface(
             modifier = modifier,
             shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ) { body() }
     }

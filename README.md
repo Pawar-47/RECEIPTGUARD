@@ -139,10 +139,11 @@ com.receiptguard
   return window and a warranty are always counted apart.
 - **The purchase summary is the standard card.** An elevated surface with a tinted icon, the
   amount in the foreground and one line of counts: no gradient and no saturated block.
-- **Home reads like a vault.** A blue-tinted shield beside "Protection", an "On this device"
-  pill on a faint blue field, the protected value on a soft blue wash with a light latest-receipt
-  action and four quiet metric tiles, and each attention card holds a row per product with its own
-  Return and Warranty cells.
+- **Home reads like a vault.** A soft blue field behind the brand shield, the "On this device"
+  pill and the latest-receipt action, the protected value on the same blue wash with a tinted
+  shield and four white metric tiles, and each attention card holds a row per product with its
+  own Return and Warranty cells. `accentSurface` is one token, so the field is the same in light
+  and dark and never a saturated block.
 - **The launcher icon is a receipt with a shield and a check.** Silver on graphite, with a
   teal shield over the receipt's lower half and a themed (monochrome) variant for Android 13.
 - **Reminders are reconciled, never trusted.** Every sync deletes a deadline's reminders and
