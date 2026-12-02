@@ -144,11 +144,10 @@ Locally, with a JDK 17 and the Android SDK installed:
 
 ## Releasing
 
-The Releases page fills from this repository: **any** tag is published — `alpha` becomes the
-release `alpha`, `v1.1.0` becomes `v1.1.0` — and a push to `main` publishes the newest tag that
-has no release yet, or the version in `receiptguard.versionName` when every tag is already
-released. Nothing has to be tagged or built by hand: one job decides, builds once, creates the
-release with `gh release create` and attaches the APK and AAB to it.
+The Releases page fills from this repository, with nothing tagged or built by hand: **any** tag is
+published as its own release (`alpha` becomes `alpha`), and every push to `main` republishes
+`v<receiptguard.versionName>` with a fresh APK and AAB and the run number as the version code, so
+the latest signed build is always on the page.
 
 The release carries the APK and the AAB and generates its notes, and the AAB is uploaded to Play
 as a draft when a service account is configured.

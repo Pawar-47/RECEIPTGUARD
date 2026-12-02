@@ -27,50 +27,26 @@ jobs:
         with:
           fetch-depth: 0
 
-      # A tag names the version. A push to main publishes the newest tag that has
-      # no release yet, and the version in `receiptguard.versionName` when every
-      # tag is released; when nothing is left to publish the job stops here.
+      # A tag names the version. A push to `main` uses `receiptguard.versionName`,
+      # and one release is published per push, so a release with fresh, signed
+      # artifacts is always on the page and no tag has to be guessed.
       - name: Work out the version
         id: version
         env:
-          GH_TOKEN: ${{ github.token }}
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
           set -e
-          published="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName --jq '.[].tagName' || true)"
-          tags="$(gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' || true)"
-
-          tag=""
           if [ "$REF_TYPE" = "tag" ]; then
             tag="$REF_NAME"
           else
-            while IFS= read -r candidate; do
-              [ -z "$candidate" ] && continue
-              if ! printf '%s\n' "$published" | grep -Fxq -- "$candidate"; then
-                tag="$candidate"
-                break
-              fi
-            done <<< "$tags"
-
-            if [ -z "$tag" ]; then
-              candidate="v$(grep -E '^receiptguard\.versionName=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')"
-              if ! printf '%s\n' "$published" | grep -Fxq -- "$candidate"; then tag="$candidate"; fi
-            fi
+            tag="v$(grep -E '^receiptguard\.versionName=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')"
           fi
-
-          if [ -z "$tag" ]; then
-            echo "publish=no" >> "$GITHUB_OUTPUT"
-            echo "Every tag already has a release, so nothing is published." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-
           {
             echo "tag=$tag" >> "$GITHUB_OUTPUT"
             echo "name=${tag#v}" >> "$GITHUB_OUTPUT"
             echo "code=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
-            echo "publish=yes" >> "$GITHUB_OUTPUT"
           }
           {
             echo "### ReceiptGuard release"
@@ -78,15 +54,12 @@ jobs:
             echo "- tag: \`$tag\`"
             echo "- version: \`${tag#v}\`"
             echo "- code: \`$BUILD_NUMBER\`"
-            echo "- already published: \`$(printf '%s' "$published" | tr '\n' ' ')\`"
-            echo "- tags in the repository: \`$(printf '%s' "$tags" | tr '\n' ' ')\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       # The keystore and its passwords are repository secrets. Without them the
       # release artifacts are signed with Android's standard debug key, which
       # installs on a device; Play needs the real key.
       - name: Restore the signing key
-        if: steps.version.outputs.publish == 'yes'
         env:
           KEYSTORE_BASE64: ${{ secrets.RECEIPTGUARD_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.RECEIPTGUARD_STORE_PASSWORD }}
@@ -107,7 +80,6 @@ jobs:
           fi
 
       - name: Build the release
-        if: steps.version.outputs.publish == 'yes'
         env:
           VERSION_NAME: ${{ steps.version.outputs.name }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
@@ -120,12 +92,11 @@ jobs:
             --console=plain > release.log 2>&1
           status=$?
           echo "===== release diagnostics ====="
-          grep -E "^e: |error:|FAILURE:" release.log | head -60
+          grep -E "^e: |^Error:|error:|FAILURE:|Execution failed|Caused by:|What went wrong|^> " release.log | head -80
           echo "===== end diagnostics (exit $status) ====="
           exit $status
 
       - name: Upload the APK and the bundle
-        if: steps.version.outputs.publish == 'yes'
         uses: actions/upload-artifact@v4
         with:
           name: receiptguard-${{ steps.version.outputs.tag }}
@@ -135,9 +106,9 @@ jobs:
           if-no-files-found: warn
 
       # `gh` creates the release for the tag — `alpha` stays `alpha` — and
-      # attaches the artifacts, so the Releases page lists every tag that needed one.
+      # replaces the artifacts when it already exists, so the Releases page always
+      # carries the APK and the AAB of the newest build.
       - name: Publish the GitHub release
-        if: steps.version.outputs.publish == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
@@ -159,7 +130,6 @@ jobs:
 
       - name: Check for a Play service account
         id: play
-        if: steps.version.outputs.publish == 'yes'
         env:
           SERVICE_ACCOUNT: ${{ secrets.RECEIPTGUARD_PLAY_SERVICE_ACCOUNT }}
         run: |
@@ -174,7 +144,7 @@ jobs:
       # A draft release is uploaded, so nothing reaches testers until it is published
       # in the Play Console.
       - name: Upload the bundle to the Play Console
-        if: steps.version.outputs.publish == 'yes' && steps.play.outputs.configured == 'yes'
+        if: steps.play.outputs.configured == 'yes'
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJson: /tmp/play-service-account.json

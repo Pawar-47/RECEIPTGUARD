@@ -70,15 +70,14 @@ Either path works, and neither needs a build or a tag made by hand:
 
 - **A tag.** Any tag is published as its own release — `alpha` becomes `alpha`, `v1.1.0` becomes
   `v1.1.0` — so tagging is all it takes, and the version name drops a leading `v`.
-- **A push to `main`.** That publishes the newest tag with no release yet — the tags a release has
-  already been made for are read from GitHub, not from the checkout — or the version in
-  `receiptguard.versionName` when every tag is released; when there is nothing new it does
-  nothing.
+- **A push to `main`.** Every push republishes `v<receiptguard.versionName>` with a fresh APK and
+  AAB, using the run number as the version code, so the newest signed build is always the one on
+  the Releases page.
 
 The Release workflow builds once, in the same job that decides, and then:
 
-- `gh release create` makes the release for the tag and attaches the APK and AAB, with generated
-  notes; an existing release gets its artifacts replaced instead;
+- `gh release create` makes the release and attaches the APK and AAB with generated notes; when the
+  release already exists its artifacts are replaced instead;
 - the bundle is uploaded to Play as a **draft** on the `production` track when a service account is
   configured;
 - the APK and AAB are also left as the `receiptguard-<tag>` artifact on the run.
