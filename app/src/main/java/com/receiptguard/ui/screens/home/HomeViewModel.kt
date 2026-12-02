@@ -154,22 +154,20 @@ class HomeViewModel @Inject constructor(
         )
 
     /**
-     * Groups the open deadlines by purchase, keeps the ones closing inside the attention
-     * window, and orders each card by how soon its next alert falls due.
+     * Groups the open deadlines by purchase. A purchase is shown when any of its deadlines is
+     * close, and then every one of its deadlines is shown: a product three days from its return
+     * deadline still says when its warranty ends, even if that is a year away.
      */
     private fun buildAttention(items: List<DeadlineWithPurchase>): List<AttentionItem> {
         val today = LocalDate.now(clock)
 
         val alertsByPurchase = items.mapNotNull { row ->
             val purchase = row.purchase ?: return@mapNotNull null
-            val daysLeft = ChronoUnit.DAYS.between(today, row.deadline.dueDate)
-            if (daysLeft > ATTENTION_WINDOW_DAYS) return@mapNotNull null
-
             purchase to AttentionAlert(
                 deadlineId = row.deadline.id,
                 type = row.deadline.type,
                 dueDate = row.deadline.dueDate,
-                daysLeft = daysLeft,
+                daysLeft = ChronoUnit.DAYS.between(today, row.deadline.dueDate),
             )
         }.groupBy(
             keySelector = { (purchase, _) -> purchase.id },
@@ -179,17 +177,19 @@ class HomeViewModel @Inject constructor(
         // The purchase row itself is needed for the card's title and amount.
         val purchasesById = items.mapNotNull { it.purchase }.associateBy { it.id }
 
-        return alertsByPurchase.mapNotNull { (purchaseId, alerts) ->
-            val purchase = purchasesById[purchaseId] ?: return@mapNotNull null
-            AttentionItem(
-                purchaseId = purchaseId,
-                title = purchase.title,
-                merchant = purchase.merchantName,
-                amountMinor = purchase.totalAmountMinor,
-                currencyCode = purchase.currencyCode,
-                alerts = alerts.sortedBy { it.daysLeft },
-            )
-        }
+        return alertsByPurchase
+            .filterValues { alerts -> alerts.any { it.daysLeft <= ATTENTION_WINDOW_DAYS } }
+            .mapNotNull { (purchaseId, alerts) ->
+                val purchase = purchasesById[purchaseId] ?: return@mapNotNull null
+                AttentionItem(
+                    purchaseId = purchaseId,
+                    title = purchase.title,
+                    merchant = purchase.merchantName,
+                    amountMinor = purchase.totalAmountMinor,
+                    currencyCode = purchase.currencyCode,
+                    alerts = alerts.sortedBy { it.daysLeft },
+                )
+            }
             .sortedBy { it.daysLeft }
             .take(ATTENTION_CARDS)
     }

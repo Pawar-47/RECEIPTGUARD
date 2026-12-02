@@ -55,7 +55,6 @@ fun ReceiptGuardNavHost(
                 onOpenDeadlines = { navController.navigate(Routes.DEADLINES) },
                 onOpenClaims = { navController.navigate(Routes.CLAIMS) },
                 onOpenSettings = openSettings,
-                onOpenPro = { navController.navigate(Routes.PRO) },
             )
         }
 
@@ -129,7 +128,6 @@ fun ReceiptGuardNavHost(
                         popUpTo(Routes.HOME)
                     }
                 },
-                onUpgrade = { navController.navigate(Routes.PRO) },
             )
         }
 

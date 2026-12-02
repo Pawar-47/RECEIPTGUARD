@@ -97,8 +97,17 @@ com.receiptguard
   save this one anyway, or don't add it — and saving can never be an accident.
 - **One concern, one card.** A purchase's return window and its warranty share one card and each
   row names its own deadline and countdown, with amber for a return and the accent for coverage.
-- **The purchase summary is a grid.** The amount above four small tiles, so every count can be read
-  on a small phone instead of being squeezed into one caption line.
+- **The purchase summary is a grid.** The amount above four softly tinted tiles with their
+  own icons, so each count reads on a small phone and the card stays calm.
+- **Return and warranty are counted apart.** Each deadline row carries its own deadline and
+  countdown, green while there is time, amber when close and red once it has passed — a
+  product can be days from its return window with a year of cover left.
+- **A purchase can be deleted.** The details screen deletes it after a confirmation that names
+  what goes with it, and the cascading rows and stored receipts leave nothing orphaned.
+- **Pro lives in Settings.** The upgrade and its benefits are offered there only, never as a
+  banner on Home or in the purchase form.
+- **Search types straight into its own field.** The query and the cursor are the field's own
+  state, so fast typing, editing in the middle and deleting never reorder characters.
 - **Reminders are chosen, not fixed.** Each interval is a chip ("30 days before", "On the day") with
   a custom number of days, and the delivery time is picked with a clock in the device's own time zone.
 - **The vault locks when you leave it.** App lock needs a device screen lock, stays on once enabled

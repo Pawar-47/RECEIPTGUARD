@@ -440,7 +440,14 @@ fun PurchaseDetailsScreen(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete this purchase?") },
             text = {
-                Text("Its receipts, deadlines, warranties and claims are removed from this device. This cannot be undone.")
+                Text(
+                    text = buildString {
+                        append("This deletes \"${state.purchase?.title.orEmpty()}\"")
+                        val also = deletionSummary(state)
+                        if (also.isNotEmpty()) append(", together with $also")
+                        append(". This cannot be undone.")
+                    },
+                )
             },
             confirmButton = {
                 TextButton(
@@ -451,11 +458,22 @@ fun PurchaseDetailsScreen(
                 ) { Text("Delete") }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("Keep it") }
+                TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
             },
         )
     }
 }
+
+/** "2 receipt pages, 1 deadline, 1 warranty and 1 claim", in plain words. */
+private fun deletionSummary(state: PurchaseDetailsViewModel.UiState): String = buildList {
+    if (state.documents.isNotEmpty()) add(count(state.documents.size, "receipt page"))
+    if (state.deadlines.isNotEmpty()) add(count(state.deadlines.size, "deadline"))
+    if (state.warranties.isNotEmpty()) add(count(state.warranties.size, "warranty", "warranties"))
+    if (state.claims.isNotEmpty()) add(count(state.claims.size, "claim"))
+}.joinToString(", ")
+
+private fun count(value: Int, singular: String, plural: String = "${singular}s"): String =
+    if (value == 1) "$value $singular" else "$value $plural"
 
 @Composable
 private fun AddWarrantyDialog(

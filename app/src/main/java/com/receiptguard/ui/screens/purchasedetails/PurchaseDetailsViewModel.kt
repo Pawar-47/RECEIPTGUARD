@@ -18,6 +18,7 @@ import com.receiptguard.data.repository.ProtectionRepository
 import com.receiptguard.data.repository.PurchaseRepository
 import com.receiptguard.domain.model.DeadlineType
 import com.receiptguard.domain.model.WarrantyType
+import com.receiptguard.scanner.ReceiptFileStore
 import com.receiptguard.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
@@ -36,6 +37,7 @@ class PurchaseDetailsViewModel @Inject constructor(
     private val deadlineRepository: DeadlineRepository,
     private val protectionRepository: ProtectionRepository,
     private val exportManager: ExportManager,
+    private val fileStore: ReceiptFileStore,
     savedStateHandle: SavedStateHandle,
     private val clock: Clock,
 ) : ViewModel() {
@@ -147,8 +149,18 @@ class PurchaseDetailsViewModel @Inject constructor(
         }
     }
 
-    fun delete(onDeleted: () -> Unit) {        viewModelScope.launch {
+    /**
+     * Deletes the purchase and everything that hangs off it: the database rows cascade, and
+     * the stored receipt pages and attachments are removed from the device as well, so no
+     * orphaned files are left behind.
+     */
+    fun delete(onDeleted: () -> Unit) {
+        viewModelScope.launch {
+            val documents = state.value.documents
+            val attachments = state.value.attachments
             purchaseRepository.delete(purchaseId)
+            documents.forEach { document -> fileStore.delete(document.storagePath) }
+            attachments.forEach { attachment -> fileStore.delete(attachment.storagePath) }
             onDeleted()
         }
     }

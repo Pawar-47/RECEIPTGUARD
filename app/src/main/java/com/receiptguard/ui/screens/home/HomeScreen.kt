@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,7 +58,6 @@ fun HomeScreen(
     onOpenDeadlines: () -> Unit,
     onOpenClaims: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenPro: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -80,7 +80,6 @@ fun HomeScreen(
                 actionLabel = "Scan first receipt",
                 onAction = onAddPurchase,
             )
-            ProInvitation(onOpenPro = onOpenPro)
         } else {
             Column(
                 modifier = Modifier.padding(
@@ -110,7 +109,6 @@ fun HomeScreen(
                     count = state.purchaseCount,
                     onOpenPurchase = onOpenPurchase,
                 )
-                ProInvitation(onOpenPro = onOpenPro)
             }
         }
     }
@@ -210,32 +208,68 @@ private fun ProtectionOverview(state: HomeViewModel.UiState) {
             }
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
-                    SummaryTile("${state.purchaseCount}", "Purchases", Modifier.weight(1f))
-                    SummaryTile("${state.warrantyCount}", "Warranties", Modifier.weight(1f))
+                    SummaryTile(
+                        value = "${state.purchaseCount}",
+                        label = "Purchases",
+                        icon = AppIcons.purchases,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    SummaryTile(
+                        value = "${state.warrantyCount}",
+                        label = "Warranties",
+                        icon = AppIcons.verified,
+                        tint = MaterialTheme.extended.success,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(Dimens.gutterSm)) {
-                    SummaryTile("${state.returnCount}", "Return windows", Modifier.weight(1f))
-                    SummaryTile("${state.openClaimCount}", "Open claims", Modifier.weight(1f))
+                    SummaryTile(
+                        value = "${state.returnCount}",
+                        label = "Return windows",
+                        icon = AppIcons.deadlines,
+                        tint = MaterialTheme.extended.warning,
+                        modifier = Modifier.weight(1f),
+                    )
+                    SummaryTile(
+                        value = "${state.openClaimCount}",
+                        label = "Open claims",
+                        icon = AppIcons.claims,
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }
     }
 }
 
-/** One count of the summary, on its own small surface so each number can be read. */
+/** One count of the summary: its own softly tinted tile, icon, value and label. */
 @Composable
-private fun SummaryTile(value: String, label: String, modifier: Modifier = Modifier) {
+private fun SummaryTile(
+    value: String,
+    label: String,
+    icon: ImageVector,
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = tint.copy(alpha = 0.10f),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
             modifier = Modifier.padding(Dimens.gutterMd),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
         ) {
-            Text(value, style = MaterialTheme.typography.titleLarge)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.gutterXs),
+            ) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp), tint = tint)
+                Text(value, style = MaterialTheme.typography.titleMedium)
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
@@ -406,10 +440,11 @@ private fun deadlineTint(type: DeadlineType) = when (type) {
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
+/** Soft green while there is time, amber when it is close, red once it has passed. */
 private fun deadlineTone(daysLeft: Long): PillTone = when {
     daysLeft < 0 -> PillTone.Urgent
-    daysLeft <= 7 -> PillTone.Warning
-    else -> PillTone.Neutral
+    daysLeft <= 14 -> PillTone.Warning
+    else -> PillTone.Success
 }
 
 private fun deadlineIcon(type: DeadlineType): ImageVector = when (type) {
@@ -544,39 +579,6 @@ private fun RecentPurchases(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ProInvitation(onOpenPro: () -> Unit) {
-    ElevatedCard(
-        onClick = onOpenPro,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(Dimens.gutterLg),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
-        ) {
-            IconBubble(
-                icon = AppIcons.pro,
-                container = MaterialTheme.colorScheme.tertiaryContainer,
-                content = MaterialTheme.colorScheme.onTertiaryContainer,
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text("ReceiptGuard Pro", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "Unlimited purchases, claim-ready PDFs and full backups.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Icon(
-                AppIcons.chevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.outline,
-            )
         }
     }
 }

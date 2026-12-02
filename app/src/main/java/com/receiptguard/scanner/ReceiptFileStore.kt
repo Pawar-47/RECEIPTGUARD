@@ -74,6 +74,14 @@ class ReceiptFileStore @Inject constructor(
 
     fun fileFor(relativePath: String): File = File(context.filesDir, relativePath)
 
+    /** Removes a stored file once its record has gone, so nothing is left orphaned. */
+    suspend fun delete(relativePath: String) = withContext(Dispatchers.IO) {
+        if (relativePath.isNotBlank()) {
+            runCatching { fileFor(relativePath).delete() }
+            Unit
+        }
+    }
+
     private fun guessMime(uri: Uri): String {
         val extension = uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase()
         return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension ?: "")

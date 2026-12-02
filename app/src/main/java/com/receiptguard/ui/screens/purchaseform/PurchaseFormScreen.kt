@@ -49,7 +49,6 @@ import com.receiptguard.ui.theme.PillShape
 fun PurchaseFormScreen(
     onBack: () -> Unit,
     onSaved: (Long) -> Unit,
-    onUpgrade: () -> Unit,
     viewModel: PurchaseFormViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -253,32 +252,6 @@ fun PurchaseFormScreen(
                             Icon(AppIcons.add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Text("Add item", style = MaterialTheme.typography.labelMedium)
                         }
-                    }
-                }
-            }
-
-            if (state.showProUpsell) {
-                Surface(
-                    onClick = onUpgrade,
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(Dimens.gutterLg),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.gutterMd),
-                    ) {
-                        Icon(AppIcons.pro, contentDescription = null)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Go unlimited", style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                "ReceiptGuard Pro removes the 30-purchase limit.",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        Icon(AppIcons.chevronRight, contentDescription = null)
                     }
                 }
             }

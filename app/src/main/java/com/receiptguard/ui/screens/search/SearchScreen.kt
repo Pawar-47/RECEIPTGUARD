@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,8 +19,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -46,6 +48,13 @@ fun SearchScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    // The field owns its text and its cursor. Letting the flow that collects search
+    // results drive the field made every keystroke wait for that flow, so a fast typist
+    // could see characters arrive late or land before the cursor.
+    var query by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(""))
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.padding(horizontal = Dimens.pageMargin, vertical = Dimens.gutterSm)) {
             Text(
@@ -60,16 +69,24 @@ fun SearchScreen(
         }
 
         OutlinedTextField(
-            value = state.query,
-            onValueChange = viewModel::setQuery,
+            value = query,
+            onValueChange = { value ->
+                query = value
+                viewModel.setQuery(value.text)
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = Dimens.pageMargin),
             placeholder = { Text("Search product, store, serial or note") },
             leadingIcon = { Icon(AppIcons.search, contentDescription = null, modifier = Modifier.size(20.dp)) },
             trailingIcon = {
-                if (state.query.isNotEmpty()) {
-                    IconButton(onClick = { viewModel.setQuery("") }) {
+                if (query.text.isNotEmpty()) {
+                    IconButton(
+                        onClick = {
+                            query = TextFieldValue("")
+                            viewModel.setQuery("")
+                        },
+                    ) {
                         Icon(AppIcons.close, contentDescription = "Clear search")
                     }
                 }
@@ -79,7 +96,7 @@ fun SearchScreen(
         )
 
         when {
-            state.query.isBlank() -> {
+            query.text.isBlank() -> {
                 EmptyState(
                     icon = AppIcons.search,
                     title = "Search your vault",
@@ -90,7 +107,7 @@ fun SearchScreen(
                 EmptyState(
                     icon = AppIcons.search,
                     title = "Nothing found",
-                    message = "No purchase matches \"${state.query}\". Check the spelling or try a shorter word.",
+                    message = "No purchase matches \"${query.text}\". Check the spelling or try a shorter word.",
                 )
             }
             else -> {
@@ -178,6 +195,3 @@ private fun SearchResultRow(purchase: PurchaseEntity, onClick: () -> Unit) {
         }
     }
 }
-
-@Suppress("unused")
-private val unusedShape = RoundedCornerShape(0.dp)
