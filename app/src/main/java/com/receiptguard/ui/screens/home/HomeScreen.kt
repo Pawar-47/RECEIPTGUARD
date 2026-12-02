@@ -629,8 +629,13 @@ private fun RecentPurchaseRow(
             ) {
                 RoundIconTile(icon = AppIcons.purchases, tint = MaterialTheme.colorScheme.primary)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    // A receipt of several products reads as its store, not as one product.
                     Text(
-                        text = purchase.title,
+                        text = if (products.size > 1 && purchase.merchantName.isNotBlank()) {
+                            purchase.merchantName
+                        } else {
+                            purchase.title
+                        },
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

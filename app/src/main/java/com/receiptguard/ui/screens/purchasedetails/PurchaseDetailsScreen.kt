@@ -83,8 +83,21 @@ fun PurchaseDetailsScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(
-            title = state.purchase?.title?.takeIf { it.isNotBlank() } ?: "Purchase",
-            subtitle = state.purchase?.merchantName?.takeIf { it.isNotBlank() },
+            // A receipt of several products is named by its store, with the count underneath.
+            title = state.purchase?.let { purchase ->
+                if (state.items.size > 1) {
+                    purchase.merchantName.ifBlank { purchase.title }
+                } else {
+                    purchase.title.takeIf { it.isNotBlank() }
+                }
+            } ?: "Purchase",
+            subtitle = state.purchase?.let { purchase ->
+                if (state.items.size > 1) {
+                    "${state.items.size} products · ${Dates.format(purchase.purchaseDate)}"
+                } else {
+                    purchase.merchantName.takeIf { it.isNotBlank() }
+                }
+            },
             onBack = onBack,
             actions = {
                 IconButton(onClick = { onEdit(viewModel.purchaseId) }) {

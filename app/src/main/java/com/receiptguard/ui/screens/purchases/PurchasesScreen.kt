@@ -269,8 +269,13 @@ private fun PurchaseCard(row: PurchaseSummary, onClick: () -> Unit) {
                     seed = purchase.merchantName.ifBlank { purchase.title },
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.gutterXs)) {
+                    // A receipt of several products reads as its store, not as one of its products.
                     Text(
-                        text = purchase.title,
+                        text = if (row.itemCount > 1 && purchase.merchantName.isNotBlank()) {
+                            purchase.merchantName
+                        } else {
+                            purchase.title
+                        },
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
