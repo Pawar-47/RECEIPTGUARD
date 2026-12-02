@@ -43,10 +43,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        // Leaving the app locks the vault again; coming back asks for the device credential.
-        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { appLockSession.lock() }
-
         setContent {
+            // Leaving the app locks the vault again; coming back asks for the credential.
+            LifecycleEventEffect(Lifecycle.Event.ON_STOP) { appLockSession.lock() }
+
             val viewModel: MainViewModel = hiltViewModel()
             val state by viewModel.state.collectAsStateWithLifecycle()
             val unlocked by appLockSession.unlocked.collectAsStateWithLifecycle()
