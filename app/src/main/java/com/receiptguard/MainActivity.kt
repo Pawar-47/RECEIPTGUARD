@@ -16,6 +16,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,6 +29,7 @@ import com.receiptguard.ui.components.AddPurchasePill
 import com.receiptguard.ui.components.AppBottomBar
 import com.receiptguard.ui.navigation.ReceiptGuardNavHost
 import com.receiptguard.ui.navigation.Routes
+import com.receiptguard.ui.screens.lock.AppLockScreen
 import com.receiptguard.ui.theme.ReceiptGuardTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -48,7 +52,12 @@ class MainActivity : ComponentActivity() {
 
             ReceiptGuardTheme(darkTheme = dark) {
                 if (state.ready) {
-                    ReceiptGuardShell(startOnboarding = !state.settings.onboardingComplete)
+                    var unlocked by rememberSaveable { mutableStateOf(false) }
+                    if (state.settings.appLockEnabled && !unlocked) {
+                        AppLockScreen(onUnlocked = { unlocked = true })
+                    } else {
+                        ReceiptGuardShell(startOnboarding = !state.settings.onboardingComplete)
+                    }
                 } else {
                     Surface(
                         color = MaterialTheme.colorScheme.background,
