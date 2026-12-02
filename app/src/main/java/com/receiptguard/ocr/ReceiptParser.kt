@@ -27,8 +27,10 @@ object ReceiptParser {
         DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH),
         DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH),
         DateTimeFormatter.ofPattern("MMM d yyyy", Locale.ENGLISH),
-        DateTimeFormatter.ofPattern("d/M/yyyy", Locale.ENGLISH),
+        // Month-first is tried before day-first because receipts are ambiguous by nature and
+        // this ordering is deterministic rather than dependent on the device locale.
         DateTimeFormatter.ofPattern("M/d/yyyy", Locale.ENGLISH),
+        DateTimeFormatter.ofPattern("d/M/yyyy", Locale.ENGLISH),
         DateTimeFormatter.ofPattern("d-M-yyyy", Locale.ENGLISH),
         DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.ENGLISH),
     )

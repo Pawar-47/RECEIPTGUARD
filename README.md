@@ -1,0 +1,105 @@
+# ReceiptGuard
+
+**Never lose a receipt, return, or warranty.**
+
+ReceiptGuard is a native Android app for purchase lifecycle management: it keeps the original
+receipt, watches return windows and warranties, reminds you before a deadline closes, and keeps
+claims and repairs in one timeline. It is local-first — no account, no upload, no server.
+
+The interface is implemented in Kotlin and Jetpack Compose from the Google Stitch design handoff
+in `stitch_receiptguard_mobile_app_design/`.
+
+---
+
+## What is implemented
+
+| Area | State |
+| --- | --- |
+| Design system (colours, type, spacing, shapes) | Ported from the Stitch design system, light and dark |
+| Database (13 entities, FTS index, foreign keys, indexes) | Complete, schema version 1, exported |
+| Purchase CRUD, items, archive, delete, timeline | Complete |
+| Deadlines (8 types), statuses, per-deadline reminders | Complete |
+| Reminder engine (AlarmManager + WorkManager repair, boot recovery, snooze, handled) | Complete |
+| Warranties as independent coverage periods | Complete |
+| Claims, repairs, activity timeline | Complete |
+| Full-text search (Room FTS4 over merchant, product, notes, OCR text, serial, order number, items) | Complete |
+| Receipt scanning (ML Kit Document Scanner), gallery and PDF import | Complete |
+| OCR review with editable suggestions and duplicate detection | Complete |
+| Backup and restore (versioned ZIP with `backup.json` + original files) | Complete |
+| Settings, app lock preference, reminder schedule, theme | Complete |
+| Pro upgrade via Google Play Billing | Implemented; needs products published in Play Console |
+| Unit tests (reminder policy, money parsing, receipt parsing) | Complete |
+| PDF/CSV export and claim-ready reports | **Not yet built** |
+| App lock enforcement, document viewer | **Not yet built** |
+
+## Tech stack
+
+Kotlin · Jetpack Compose · Material 3 · Room · Hilt · Coroutines/Flow · Navigation Compose ·
+DataStore · WorkManager · AlarmManager · CameraX (via ML Kit Document Scanner) · ML Kit Text
+Recognition · Google Play Billing · kotlinx.serialization · Coil.
+
+Versions are pinned in `gradle/libs.versions.toml`.
+
+## Architecture
+
+```
+com.receiptguard
+├── data
+│   ├── db          Room entities, DAOs, converters, database
+│   ├── repository  Purchase, Deadline, Protection, Settings
+│   └── backup      Versioned portable backup format
+├── domain
+│   ├── model       Enums and AppSettings
+│   └── reminder    ReminderPolicy (pure) and ReminderEngine (reconciling)
+├── billing         Google Play Billing wrapper
+├── notifications   Channels, alarm scheduling, receivers, repair worker
+├── ocr             ML Kit engine and the receipt parser (pure, unit-tested)
+├── scanner         Private file store, scan session, document scanner launcher
+└── ui              Theme, components, navigation, screens
+```
+
+### Design decisions worth knowing
+
+- **Dates are local dates, times are instants.** A purchase made on Dec 1 still reads Dec 1
+  after a flight. `LocalDate` is stored as epoch days, `Instant` as epoch millis.
+- **Money is stored in minor units.** Never a `Double`. Formatting and parsing go through the
+  currency's own fraction digits, so JPY stays whole.
+- **Warranty coverage and deadlines are separate records.** A warranty is coverage; a deadline
+  is a date that matters. A warranty usually produces a deadline, never the same row.
+- **OCR only ever suggests.** Extracted values prefill an editable form; the raw OCR text is
+  kept alongside the untouched original image.
+- **Reminders are reconciled, never trusted.** Every sync deletes a deadline's reminders and
+  rebuilds them from settings, then re-arms the alarms. That is what makes reboots, app
+  updates, timezone changes and permission changes recoverable.
+- **Restore rebuilds alarms.** Backups deliberately do not contain reminder rows.
+
+## Building
+
+The repository builds on GitHub Actions (`.github/workflows/android.yml`): JDK 17, Gradle
+wrapper, `assembleDebug testDebugUnitTest`, with the debug APK uploaded as a workflow artifact.
+
+Locally, with a JDK 17 and the Android SDK installed:
+
+```bash
+./gradlew assembleDebug
+./gradlew testDebugUnitTest
+```
+
+## Google Play setup for Pro
+
+Create these products in Play Console before the upgrade screen can show prices:
+
+| Product ID | Type |
+| --- | --- |
+| `receiptguard_pro_monthly` | Subscription |
+| `receiptguard_pro_annual` | Subscription |
+| `receiptguard_pro_lifetime` | One-time product |
+
+If they are missing, the Pro screen says so plainly and every existing record stays readable.
+Entitlement is cached locally and never locks records away when it lapses.
+
+## Repository layout
+
+- `app/` — the Android application.
+- `stitch_receiptguard_mobile_app_design/` — the design handoff (screens, design system).
+- `docs/` — privacy policy and Play data-safety notes.
